@@ -1,0 +1,10 @@
+{
+  "name":"thriftannic",
+  "main":"server/worker.js",
+  "compatibility_date":"2026-09-01",
+  "assets":{"directory":"./dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/admin","/admin/*","/api/*","/media/*"]},
+  "d1_databases":[{"binding":"DB","database_name":"thriftannic","database_id":"00000000-0000-0000-0000-000000000000"}],
+  "kv_namespaces":[{"binding":"PHOTOS","id":"00000000000000000000000000000000"}],
+  "ratelimits":[{"name":"CHECKOUT_LIMIT","namespace_id":"2081","simple":{"limit":5,"period":60}}],
+  "triggers":{"crons":["20 3 * * *","*/5 * * * *"]}
+}

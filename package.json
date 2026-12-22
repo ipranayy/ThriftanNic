@@ -1,0 +1,31 @@
+{
+  "name": "thriftannic",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/anton": "^5.3.1",
+    "idb-keyval": "^6.3.0",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.5",
+    "wrangler": "^4.177.0"
+  },
+  "scripts": {
+    "dev": "vite --mode demo",
+    "build": "vite build",
+    "build:demo": "vite build --mode demo --outDir demo-dist",
+    "test": "node --test test/*.test.js",
+    "deploy": "npm test && npm run build && wrangler deploy",
+    "format": "prettier --write src server test vite.config.js"
+  }
+}
