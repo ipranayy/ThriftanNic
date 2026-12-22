@@ -54,8 +54,8 @@ export function AddressFields({ value }) {
           key={key}
           className={["city", "pin"].includes(key) ? "half" : ""}
         >
-          {label}
           <input
+            placeholder=" "
             name={key}
             type={key === "phone" ? "tel" : "text"}
             inputMode={key === "pin" ? "numeric" : undefined}
@@ -65,6 +65,7 @@ export function AddressFields({ value }) {
             required={key !== "area"}
             pattern={key === "pin" ? "[1-9][0-9]{5}" : undefined}
           />
+          <span>{label}</span>
         </label>
       ))}
     </div>

@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from "react";
 import {
+  Heart,
+  Package,
+  ScanLine,
+  MapPin,
   UserRound,
   ArrowRight,
   Plus,
@@ -34,9 +38,11 @@ export function RequestBanner({ open }) {
   );
 }
 function Upload({ files, set, sellerId, loading, wait }) {
-  async function add(e) {
-    const list = Array.from(e.target.files);
-    e.target.value = "";
+  const [over, hover] = useState(false);
+  async function add(list) {
+    if (loading || !list.length) return;
+    if (list.some((f) => !f.type.startsWith("image/")))
+      return alert("Choose image files only.");
     if (list.length + files.length > 5)
       return alert("Choose up to five photos.");
     wait(true);
@@ -76,19 +82,34 @@ function Upload({ files, set, sellerId, loading, wait }) {
         ))}
       </div>
       {files.length < 5 && (
-        <label className="upload">
+        <label
+          className={"upload" + (over ? " dragging" : "")}
+          onDragOver={(e) => {
+            e.preventDefault();
+            hover(true);
+          }}
+          onDragLeave={() => hover(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            hover(false);
+            add(Array.from(e.dataTransfer.files));
+          }}
+        >
           <Camera size={19} />
           {loading
             ? "Compressing…"
             : sellerId
               ? "Add garment photos"
-              : "Upload inspiration · 1–5 images"}
+              : "Drop or choose photos · 1–5"}
           <input
             type="file"
             multiple
             disabled={loading}
             accept="image/*"
-            onChange={add}
+            onChange={(e) => {
+              add(Array.from(e.target.files));
+              e.target.value = "";
+            }}
           />
         </label>
       )}
@@ -134,6 +155,7 @@ function Gallery({ photos, seller }) {
   );
 }
 function RequestForm({ run, busy, account, offer }) {
+  const [budget, price] = useState("");
   const [files, set] = useState([]),
     [loading, wait] = useState(false);
   return (
@@ -221,6 +243,8 @@ function RequestForm({ run, busy, account, offer }) {
             Budget (₹)
             <input
               name="budget"
+              value={budget}
+              onChange={(e) => price(e.target.value)}
               required
               maxLength={40}
               placeholder="500–1,500"
@@ -230,6 +254,19 @@ function RequestForm({ run, busy, account, offer }) {
       </div>
       {!offer && (
         <>
+          <div className="priceGuide">
+            <input
+              aria-label="Set maximum budget in rupees"
+              type="range"
+              min="250"
+              max="5000"
+              step="50"
+              value={Number(budget) || 250}
+              onChange={(e) => price(e.target.value)}
+            />
+            <small>₹250</small>
+            <small>₹5,000</small>
+          </div>
           <label>
             Email or WhatsApp
             <input
@@ -443,9 +480,12 @@ function Profile({ account, run, busy }) {
           Update name
         </button>
       </form>
-      <h3>Saved addresses</h3>
+      <h3 className="addressTitle">
+        <MapPin size={19} /> Saved addresses{" "}
+        <small>{addresses.length} / 3</small>
+      </h3>
       {addresses.map((a, i) => (
-        <div key={i} className="notice">
+        <div key={i} className="notice addressCard">
           <b>{a.name}</b> · {a.phone}
           <p>
             {[a.address, a.area, a.city, a.state, a.pin]
@@ -492,50 +532,62 @@ export function Member({
 }) {
   if (!account)
     return (
-      <div className="stack member">
-        <UserRound size={38} className="wine" />
-        <h2>{view === "request" ? "Request a piece" : "Your wardrobe"}</h2>
-        <p>
-          {view === "request"
-            ? "Upload inspiration photos and review a private offer before you pay. "
-            : ""}
-          Sign in to sync favourites, track orders and manage requests. You can
-          still shop as a guest.
-        </p>
-        {__DEMO__ ? (
-          <>
-            <div className="notice">
-              Try a sample profile on this device. Use fictional details only.
-            </div>
-            <button
+      <div className="member entry">
+        <div className="look">
+          <span>THRIFTANNIC / 01</span>
+          <b>
+            ONE OF
+            <br />
+            ONE.
+          </b>
+        </div>
+        <div className="entryCopy stack">
+          <small className="folio">THRIFTANNIC &nbsp; / &nbsp; MEMBERS</small>
+          <h2>{view === "request" ? "Find your fit" : "Your wardrobe"}</h2>
+          <p>
+            {view === "request"
+              ? "Share inspiration photos and review a private offer before you pay."
+              : "Keep your favourites, track orders and request one-of-a-kind pieces."}
+          </p>
+          {__DEMO__ ? (
+            <>
+              <div className="notice">
+                Try a sample profile on this device. Use fictional details only.
+              </div>
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() => run({ type: "login" })}
+              >
+                Use sample profile
+              </button>
+            </>
+          ) : db.google ? (
+            <a
               className="btn"
-              disabled={busy}
-              onClick={() => run({ type: "login" })}
+              href={
+                "/api/auth/google?next=" +
+                (view === "request" ? "request" : "account")
+              }
             >
-              Use sample profile
-            </button>
-          </>
-        ) : db.google ? (
-          <a
-            className="btn"
-            href={
-              "/api/auth/google?next=" +
-              (view === "request" ? "request" : "account")
-            }
-          >
-            Continue with Google
-          </a>
-        ) : (
-          <p>Sign-in is currently unavailable.</p>
-        )}
-        {error && <p className="error">{error}</p>}
+              Continue with Google <ArrowRight size={19} />
+            </a>
+          ) : (
+            <p>Sign-in is currently unavailable.</p>
+          )}
+          {error && <p className="error">{error}</p>}
+          <small>You can still shop as a guest.</small>
+        </div>
       </div>
     );
   const requests = account.requests;
+  const saved =
+    error?.startsWith("Request sent.") || error === "Profile saved.";
   return (
     <div className="stack member">
-      <div className="orderHeading">
+      <div className="orderHeading identity">
         <div>
+          <small className="folio">THRIFTANNIC &nbsp; / &nbsp; MEMBER</small>
           <h3>{account.name}</h3>
           <small>{account.email}</small>
         </div>
@@ -548,25 +600,32 @@ export function Member({
         >
           Sign out
         </button>
+        <i aria-hidden="true" />
       </div>
       <div className="memberNav">
         {[
-          ["account", "Profile"],
-          ["wishlist", "Favourites"],
-          ["history", "Orders"],
-          ["requests", "Requests"],
-        ].map(([key, label]) => (
+          ["account", "Profile", UserRound],
+          ["wishlist", "Favourites", Heart],
+          ["history", "Orders", Package],
+          ["requests", "Requests", ScanLine],
+        ].map(([key, label, Icon]) => (
           <button
-            className={key === view ? "active" : ""}
+            aria-pressed={
+              key === view || (view === "request" && key === "requests")
+            }
             key={key}
             onClick={() => open(key)}
           >
+            <Icon size={19} />
             {label}
           </button>
         ))}
       </div>
       {error && (
-        <p className="error" role="alert">
+        <p
+          className={saved ? "savedNote" : "error"}
+          role={saved ? "status" : "alert"}
+        >
           {error}
         </p>
       )}
@@ -598,6 +657,22 @@ export function Member({
                 <span className="stateLabel">{labels[o.state]}</span>
               </div>
               <small>{ist(o.created)}</small>
+              {["pending", "paid", "shipped"].includes(o.state) && (
+                <ol className="trail">
+                  {["pending", "paid", "shipped"].map((state, i) => (
+                    <li
+                      key={state}
+                      className={
+                        i <= ["pending", "paid", "shipped"].indexOf(o.state)
+                          ? "reached"
+                          : ""
+                      }
+                    >
+                      {["Placed", "Paid", "Shipped"][i]}
+                    </li>
+                  ))}
+                </ol>
+              )}
               {o.lines.map((l) => (
                 <p key={l.id}>
                   {l.name} · {l.size}
