@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS catalog (
+ id INTEGER PRIMARY KEY CHECK (id=1),
+ version INTEGER NOT NULL,
+ body TEXT NOT NULL CHECK(json_valid(body))
+);
+CREATE TABLE IF NOT EXISTS media (
+ key TEXT PRIMARY KEY,
+ uploaded INTEGER NOT NULL,
+ bytes INTEGER NOT NULL
+);
