@@ -808,3 +808,30 @@ test("custom UPI offers reserve independently and cannot sell twice", async (t) 
   assert.equal((await account(env, "a")).requests[0].stage, "paid");
   assert.equal((await load(env.DB)).db.items[0].state, "live");
 });
+test("retail display changes leave the buyer's UPI checkout amount and sale total unchanged", async (t) => {
+  const { env, bag } = await upiShop(t);
+  const input = bag();
+  await commit(
+    env,
+    {
+      type: "promote",
+      ids: [1],
+      value: { showRetail: true, retailPrices: { 1: 120000 } },
+    },
+    3,
+  );
+  const shop = (
+    await (await worker.fetch(new Request(origin + "/api/shop"), env)).json()
+  ).db;
+  assert.deepEqual(summary(shop, [1]), summary((await load(env.DB)).db, [1]));
+  const hold = await start(env, input, origin);
+  assert.equal(hold.total, 59900 + 7900);
+  assert.equal(
+    (await submitUPI(env, claim(hold.ref), origin)).total,
+    input.total,
+  );
+  assert.equal(
+    (await orders(env, { type: "approve", ...claim(hold.ref) })).sales.gross,
+    input.total,
+  );
+});

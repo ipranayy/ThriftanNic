@@ -6,6 +6,7 @@ import {
   percent,
   saleAnnouncement,
   price,
+  retailComparison,
   quote,
   status,
   publicView,
@@ -259,5 +260,89 @@ test("listing deadline ends public sale and blocks stale checkout at the exact s
   assert.equal(
     change(db, { type: "sold", id: 1 }, now + 2000).items[0].state,
     "sold",
+  );
+});
+
+test("₹800 stays ₹800 when a ₹1200 retail comparison is displayed or expires", () => {
+  const db = add();
+  db.items[0].price = 80000;
+  const before = quote(db, [1], now);
+  const compared = promote(db, {
+    showRetail: true,
+    retailPrices: { 1: 120000 },
+    retailEnds: now + 60000,
+  });
+  const shop = publicView(compared, now);
+  assert.deepEqual(quote(shop, [1], now), before);
+  assert.deepEqual(quote(compared, [1], now), before);
+  assert.equal(percent(shop.items[0], now), 0);
+  assert.deepEqual(retailComparison(shop.items[0], now), {
+    retail: 120000,
+    difference: 40000,
+  });
+  assert.equal(retailComparison(shop.items[0], now + 60000), null);
+  assert.equal(publicView(compared, now + 60000).items[0].retail, undefined);
+  assert.equal(quote(compared, [1], now + 60000).total, 80000);
+});
+test("bulk retail comparisons preserve each item discount and respect event expiry", () => {
+  const batch = promote(add(add()), { discount: 20 }, [1]);
+  const before = quote(batch, [1, 2], now);
+  const shown = promote(
+    batch,
+    { showRetail: true, retailPrices: { 1: 120000, 2: 110000 } },
+    [1, 2],
+  );
+  assert.deepEqual(quote(shown, [1, 2], now), before);
+  const hidden = promote(shown, { showRetail: false }, [1, 2]);
+  const special = festive(hidden, {
+    ids: [1, 2],
+    discount: 0,
+    showRetail: true,
+  });
+  const shop = publicView(special, now);
+  assert.deepEqual(quote(shop, [1, 2], now), before);
+  assert.equal(retailComparison(shop.items[0], now).difference, 50100);
+  assert.equal(retailComparison(shop.items[1], now).difference, 72080);
+  assert.equal(retailComparison(shop.items[0], now + 60000), null);
+  assert.equal(publicView(hidden, now).items[1].retail, undefined);
+  const reduced = festive(hidden, {
+    ids: [1, 2],
+    discount: 30,
+    showRetail: true,
+  });
+  assert.deepEqual(
+    quote(reduced, [1, 2], now),
+    quote(festive(batch, { ids: [1, 2], discount: 30 }), [1, 2], now),
+  );
+});
+test("comparison validation, missing references, sales and relisting", () => {
+  for (const v of [0, 1, -100, 200.99, 100000000, null, "90000"]) {
+    assert.throws(() =>
+      promote(add(), { showRetail: true, retailPrices: { 1: v } }),
+    );
+  }
+  assert.throws(() =>
+    promote(
+      add(add()),
+      { showRetail: true, retailPrices: { 1: 90000 } },
+      [1, 2],
+    ),
+  );
+  assert.throws(() =>
+    promote(add(), {
+      showRetail: true,
+      retailPrices: { 1: 90000 },
+      retailEnds: now,
+    }),
+  );
+  assert.throws(() => festive(add(), { showRetail: true }));
+  const low = promote(add(), { showRetail: true, retailPrices: { 1: 50000 } });
+  assert.equal(retailComparison(low.items[0], now), null);
+  const high = promote(low, { showRetail: true, retailPrices: { 1: 90000 } });
+  const sold = change(high, { type: "sold", id: 1 }, now);
+  assert.equal(retailComparison(sold.items[0], now), null);
+  assert.equal(
+    retailComparison(change(sold, { type: "restore", id: 1 }).items[0], now),
+    null,
   );
 });
