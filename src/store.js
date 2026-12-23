@@ -46,7 +46,12 @@ export function liveEvent(db, now = Date.now()) {
 export function eventPiece(db, p) {
   const e = db.event;
   return e?.active && p.state === "live" && e.ids.includes(p.id)
-    ? { ...p, eventRate: e.discount, eventUntil: e.ends }
+    ? {
+        ...p,
+        eventRate: e.discount,
+        eventUntil: e.ends,
+        eventRetail: !!e.showRetail,
+      }
     : p;
 }
 const ownRate = (p, now) =>
@@ -64,6 +69,16 @@ export function offerEnd(p, now = Date.now()) {
 }
 export const price = (p, now = Date.now()) =>
   Math.round((p.price * (100 - percent(p, now))) / 100);
+// A documented retail comparison is display metadata. It never participates
+// in the price, the quote, or the inventory hold.
+export function retailComparison(p, now = Date.now()) {
+  const own = p.showRetail && (!p.retailEnds || p.retailEnds > now);
+  const event = p.eventRetail && (!p.eventUntil || p.eventUntil > now);
+  if ((!own && !event) || p.state === "sold" || !Number.isSafeInteger(p.retail))
+    return null;
+  const difference = p.retail - price(p, now);
+  return difference > 0 ? { retail: p.retail, difference } : null;
+}
 export const ist = (ms) =>
   new Date(ms).toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -99,6 +114,27 @@ function string(s, max = 100, required = false) {
     "Check missing or overlong fields.",
   );
   return t;
+}
+function setRetailPrices(db, ids, value) {
+  if (value.showRetail === undefined) return;
+  requireThat(
+    typeof value.showRetail === "boolean",
+    "Choose whether to show retail prices.",
+  );
+  if (!value.showRetail) return;
+  for (const item of db.items.filter((x) => ids.includes(x.id))) {
+    const amount = value.retailPrices?.[item.id] ?? item.retail;
+    requireThat(
+      Number.isSafeInteger(amount) && amount >= 100 && amount <= 99999900,
+      "Enter the original retail price for " + code(item.id) + ".",
+    );
+    if (item.checkout && amount !== item.retail)
+      throw new Problem(
+        "A piece is in checkout. Leave its retail price unchanged.",
+        409,
+      );
+    item.retail = amount;
+  }
 }
 export function change(input, a, now = Date.now(), photo = validPhoto) {
   const db = structuredClone(input),
@@ -173,7 +209,9 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
         !v.active || v.ids.length > 0,
         "Select pieces before launching the sale.",
       );
+      setRetailPrices(db, v.ids, v);
       db.event = {
+        showRetail: v.showRetail ?? false,
         title,
         active: v.active,
         discount,
@@ -296,8 +334,28 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
           ),
         "Select up to 200 unsold pieces.",
       );
+      setRetailPrices(db, ids, a.value);
       for (const item of db.items.filter((x) => ids.includes(x.id))) {
-        const { discount, ends, banner, featured } = a.value;
+        const {
+          discount,
+          ends,
+          banner,
+          featured,
+          showRetail,
+          retailEnds = 0,
+        } = a.value;
+        if (showRetail !== undefined) {
+          requireThat(
+            !showRetail ||
+              retailEnds === 0 ||
+              (Number.isSafeInteger(retailEnds) &&
+                retailEnds > now &&
+                retailEnds < 8640000000000000),
+            "Choose a future comparison end time.",
+          );
+          item.showRetail = showRetail;
+          item.retailEnds = showRetail ? retailEnds : 0;
+        }
         if (featured !== undefined) item.featured = !!featured;
         if (discount !== undefined) {
           requireThat(
@@ -347,6 +405,8 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
         Object.assign(p, {
           state: "sold",
           soldAt: now,
+          showRetail: false,
+          retailEnds: 0,
           listUntil: 0,
           until: 0,
           featured: false,
@@ -386,7 +446,12 @@ export function publicView(db, now = Date.now()) {
     items: db.items
       .filter((p) => shown.has(p.id) || p.state === "sold")
       .map((p) => (e ? eventPiece(db, p) : p))
-      .map((p) => (p.checkout ? { ...p, checkout: true } : p)),
+      .map((p) => {
+        const view = { ...p };
+        if (p.checkout) view.checkout = true;
+        if (!retailComparison(p, now)) delete view.retail;
+        return view;
+      }),
   };
 }
 export function quote(db, ids, now = Date.now()) {

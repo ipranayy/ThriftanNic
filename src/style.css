@@ -4199,3 +4199,100 @@ footer {
     }
   }
 }
+
+/* Retail comparisons */
+.retailEditor {
+  display: grid;
+  gap: 10px;
+  background: #fffaf3;
+  padding: 15px;
+  border: 1px solid #d3b481;
+  border-radius: 10px;
+}
+.retailEditor small {
+  display: block;
+  line-height: 1.45;
+  color: #705f54;
+  font-weight: 450;
+}
+.retailEditor .switch input {
+  flex-shrink: 0;
+}
+.retailEntry {
+  border-top: 1px dashed #d2af7d;
+  padding: 12px 0 4px;
+}
+.retailEntry label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.8rem;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+}
+.retailEntry label input[type="number"] {
+  margin: 0;
+  min-width: 0;
+  padding-inline: 7px;
+}
+.retailEntry > div {
+  font-size: 0.88rem;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.retailEntry strong {
+  margin-left: auto;
+  color: var(--wine);
+}
+.cost:has(.retailLine) {
+  flex-direction: column;
+  gap: 3px;
+  white-space: normal;
+}
+.retailLine {
+  display: grid;
+  gap: 2px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-weight: 500;
+  color: #66574b;
+  letter-spacing: 0;
+}
+.retailLine b {
+  font-weight: 650;
+  color: var(--wine);
+}
+.retailLine s,
+.priceLabel .retailLine s {
+  font-size: 1em;
+}
+.priceLabel:has(.retailLine) {
+  max-width: 100%;
+  align-items: baseline;
+}
+.priceLabel:has(.retailLine) > svg {
+  display: none;
+}
+.retailEditor label:has(input[type="datetime-local"]) {
+  font-size: 0.8rem;
+}
+.retailEditor label input[type="datetime-local"] {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.promo .stickySave,
+.eventForm .stickySave {
+  z-index: 2;
+}
+.stickySave:disabled {
+  opacity: 1;
+  background: #82696e;
+}
+button.stickySave:not(:disabled):hover {
+  opacity: 1;
+  background: #631020;
+}

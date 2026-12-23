@@ -39,6 +39,7 @@ import {
   money,
   percent,
   saleAnnouncement,
+  retailComparison,
   price,
   code,
   status,
@@ -288,10 +289,20 @@ function DropMark({ id }) {
   );
 }
 function Cost({ p, now }) {
+  const comparison = retailComparison(p, now);
   return (
     <span className={"cost " + (percent(p, now) ? "sale" : "")}>
       {money(price(p, now))}
-      {!!percent(p, now) && <s>{money(p.price)}</s>}
+      {comparison ? (
+        <span className="retailLine">
+          <span>
+            Retail <s>{money(comparison.retail)}</s>
+          </span>
+          <b>{money(comparison.difference)} below retail</b>
+        </span>
+      ) : (
+        !!percent(p, now) && <s>{money(p.price)}</s>
+      )}
     </span>
   );
 }
@@ -747,6 +758,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             ) : state !== "live" ? (
               <b className="stock">On hold</b>
             ) : (
+              !retailComparison(p, now) &&
               !!percent(p, now) && (
                 <b className="saleTag">
                   {percent(p, now)}%<br />
@@ -1584,7 +1596,8 @@ function Detail({ p, now, add, inBag, saved, favourite, working }) {
         <Deadline p={p} now={now} />
         {!!percent(p, now) && (
           <p className="wine">
-            {percent(p, now)}% off{" "}
+            {percent(p, now)}% off
+            {retailComparison(p, now) && " our shop price of " + money(p.price)}{" "}
             {offerEnd(p, now) > 0 && "until " + ist(offerEnd(p, now))}
           </p>
         )}

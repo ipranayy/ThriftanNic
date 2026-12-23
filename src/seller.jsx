@@ -22,6 +22,7 @@ import {
   department,
   departments,
   eventPiece,
+  retailComparison,
   liveEvent,
   categories,
   code,
@@ -359,6 +360,7 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
           ) : panel.ids ? (
             <Promo
               key={panel.ids.join()}
+              db={db}
               items={db.items.filter((p) => panel.ids.includes(p.id))}
               now={now}
               busy={busy}
@@ -397,9 +399,135 @@ function Switch({ title, description, checked, onChange, icon }) {
     </label>
   );
 }
-function Promo({ items, run, now, busy }) {
+function useRetail(items, initial, until = 0) {
+  const [showRetail, show] = useState(initial);
+  const [amounts, set] = useState({});
+  const [expiry, end] = useState(
+    until ? new Date(until + 19800000).toISOString().slice(0, 16) : "",
+  );
+  const retailEnds = showRetail && expiry ? Date.parse(expiry + "+05:30") : 0;
+  const amount = (p) => amounts[p.id] ?? (p.retail ? p.retail / 100 : "");
+  const retailPrices = showRetail
+    ? Object.fromEntries(
+        items.map((p) => [p.id, Math.round(Number(amount(p)) * 100)]),
+      )
+    : undefined;
+  return {
+    showRetail,
+    show,
+    amount,
+    edit: (p, v) => set((old) => ({ ...old, [p.id]: v })),
+    expiry,
+    end,
+    value: { showRetail, retailPrices, retailEnds },
+  };
+}
+
+function RetailEditor({ model, items, now, bulk = false, event = false }) {
+  return (
+    <section className="retailEditor">
+      {bulk ? (
+        <label>
+          Retail comparison
+          <select
+            value={
+              model.showRetail === undefined
+                ? "keep"
+                : model.showRetail
+                  ? "on"
+                  : "off"
+            }
+            onChange={(e) =>
+              model.show(
+                e.target.value === "keep" ? undefined : e.target.value === "on",
+              )
+            }
+          >
+            <option value="keep">Leave comparisons unchanged</option>
+            <option value="on">Show retail prices</option>
+            <option value="off">Hide retail prices</option>
+          </select>
+        </label>
+      ) : (
+        <Switch
+          title="Show retail price"
+          checked={model.showRetail}
+          onChange={model.show}
+        />
+      )}
+      <small>
+        Display only. Checkout stays the same. A separate discount still reduces
+        the selling price.
+      </small>
+      {model.showRetail && (
+        <>
+          <small>
+            Use the original brand tag or a documented retail price for each
+            piece. {event ? "The comparison runs with the event." : ""}
+          </small>
+          {items.length === 0 && (
+            <small>Select pieces below to enter their retail prices.</small>
+          )}
+          {items.map((p) => {
+            const shop = price(p, now),
+              retail = model.value.retailPrices[p.id];
+            return (
+              <div className="retailEntry" key={p.id}>
+                <label>
+                  <span>
+                    {code(p.id)} · {p.name}
+                    <small>Original retail price (₹)</small>
+                  </span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="999999"
+                    step=".01"
+                    placeholder="₹"
+                    required
+                    inputMode="decimal"
+                    value={model.amount(p)}
+                    onChange={(e) => model.edit(p, e.target.value)}
+                  />
+                </label>
+                <div aria-live="polite">
+                  Buyer pays <b>{money(shop)}</b>
+                  {retail > shop ? (
+                    <strong>{money(retail - shop)} below retail</strong>
+                  ) : retail > 0 ? (
+                    <small>
+                      Hidden because retail is at or below your selling price.
+                    </small>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+          {!event && (
+            <label>
+              Hide comparison after (optional, IST)
+              <input
+                type="datetime-local"
+                value={model.expiry}
+                onChange={(e) => model.end(e.target.value)}
+              />
+            </label>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+function Promo({ db, items, run, now, busy }) {
   const p = items[0],
     bulk = items.length > 1;
+  const currentCompare =
+    !!p.showRetail && (!p.retailEnds || p.retailEnds > now);
+  const retail = useRetail(
+    items,
+    bulk ? undefined : currentCompare,
+    !bulk && currentCompare ? p.retailEnds : 0,
+  );
   const [featured, mark] = useState(bulk ? undefined : p.featured);
   const [mode, setMode] = useState(
     bulk ? "keep" : percent(p, now) ? "on" : "off",
@@ -413,6 +541,7 @@ function Promo({ items, run, now, busy }) {
   );
   const [banner, announce] = useState(!bulk && !!percent(p, now) && p.banner);
   const value = {
+    ...retail.value,
     featured,
     discount:
       mode === "keep" ? undefined : mode === "off" ? 0 : Number(discount),
@@ -426,7 +555,11 @@ function Promo({ items, run, now, busy }) {
       value.discount > 99 ||
       (value.ends && value.ends <= now));
   const previews = items.map((x) => ({
-    ...x,
+    ...eventPiece(db, x),
+    showRetail: retail.showRetail ?? x.showRetail,
+    retailEnds:
+      retail.showRetail === undefined ? x.retailEnds : retail.value.retailEnds,
+    retail: retail.value.retailPrices?.[x.id] ?? x.retail,
     featured: featured ?? x.featured,
     discount: value.discount ?? x.discount,
     ends: mode === "keep" ? x.ends : value.ends,
@@ -492,6 +625,7 @@ function Promo({ items, run, now, busy }) {
           />
           <Switch
             title="Discount"
+            description="Reduces the checkout price."
             checked={mode === "on"}
             onChange={(on) => setMode(on ? "on" : "off")}
           />
@@ -565,13 +699,14 @@ function Promo({ items, run, now, busy }) {
           )}
         </>
       )}
+      <RetailEditor model={retail} items={previews} now={now} bulk={bulk} />
       <h3>Shop preview</h3>
       {!invalid &&
         previews.map((x) => (
           <div key={x.id} className="preview row">
             <div className="relative">
               <img src={x.photos[0]} alt="" />
-              {!!percent(x, now) && (
+              {!retailComparison(x, now) && !!percent(x, now) && (
                 <b className="saleTag">
                   {percent(x, now)}%<br />
                   OFF
@@ -582,7 +717,13 @@ function Promo({ items, run, now, busy }) {
               {x.featured && <small className="wine">★ FEATURED</small>}
               <h3>{x.name}</h3>
               <b className="wine">{money(price(x, now))}</b>{" "}
-              {!!percent(x, now) && <s>{money(x.price)}</s>}
+              {retailComparison(x, now) ? (
+                <small>
+                  Retail <s>{money(x.retail)}</s>
+                </small>
+              ) : (
+                !!percent(x, now) && <s>{money(x.price)}</s>
+              )}
               <p>
                 {x.size} · {x.fit}
               </p>
@@ -594,7 +735,10 @@ function Promo({ items, run, now, busy }) {
         disabled={
           busy ||
           !!invalid ||
-          (bulk && mode === "keep" && featured === undefined)
+          (bulk &&
+            mode === "keep" &&
+            featured === undefined &&
+            retail.showRetail === undefined)
         }
       >
         Save changes
@@ -836,7 +980,7 @@ function Edit({ now, p, run, busy }) {
       </label>
       <div className="pair">
         <label>
-          Original price (₹)
+          Shop price (₹)
           <input
             name="price"
             defaultValue={p ? p.price / 100 : ""}
@@ -1038,6 +1182,10 @@ function EventEditor({ db, now, busy, run }) {
   const [query, search] = useState("");
   const [discount, setRate] = useState(e.discount ?? "");
   const items = db.items.filter((p) => p.state !== "sold");
+  const selected = items
+    .filter((p) => ids.includes(p.id))
+    .map((p) => ({ ...p, eventRate: Number(discount) || 0 }));
+  const retail = useRetail(selected, !!e.showRetail);
   const matches = items.filter((p) =>
     [p.name, code(p.id), department(p), p.category]
       .join(" ")
@@ -1057,6 +1205,7 @@ function EventEditor({ db, now, busy, run }) {
           photo: pics[0] || "",
           ids,
           discount: Number(discount),
+          ...retail.value,
           ends: ends ? Date.parse(ends + "+05:30") : 0,
         },
       },
@@ -1102,9 +1251,10 @@ function EventEditor({ db, now, busy, run }) {
         />
       </label>
       <small>
-        Leave blank to keep item prices. The bigger discount wins if a piece
-        already has an offer.
+        Leave blank or enter 0 to keep selling prices. If discounts overlap, the
+        lower price wins.
       </small>
+      <RetailEditor model={retail} items={selected} now={now} event />
       <label>
         Ends in India (optional)
         <input
