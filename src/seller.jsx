@@ -14,6 +14,7 @@ import {
   Calendar,
   Search,
 } from "lucide-react";
+import { UPISettings, ReviewBadge } from "./upi";
 import { Orders } from "./payment";
 import { Package, ImagePlus } from "lucide-react";
 import { photo } from "./api";
@@ -133,7 +134,8 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
           className="orderButton"
           onClick={() => open({ type: "Orders" })}
         >
-          <Package size={18} /> Orders <span>View payments & delivery →</span>
+          <Package size={18} /> Orders{" "}
+          <ReviewBadge active={panel?.type !== "Orders"} />
         </button>
         {!__DEMO__ && !db.settings.phone && (
           <button
@@ -975,6 +977,7 @@ function Settings({ value, run, busy }) {
           placeholder="+91 …"
         />
       </label>
+      {!__DEMO__ && <UPISettings value={value} />}
       <label>
         Announcement
         <input

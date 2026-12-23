@@ -1,3 +1,4 @@
+import { UPIPanel, Review, Support, rememberOrder } from "./upi";
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -83,6 +84,8 @@ export function Delivery({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [method, choose] = useState(db.upi ? "upi" : "razorpay");
+  const manual = method === "upi";
   const [selected, pick] = useState(account?.addresses?.length ? "0" : "");
   const [prices] = useState(() => summary(db, ids, now));
   const valid = ids.every((id) =>
@@ -101,6 +104,7 @@ export function Delivery({
       );
       const result = await pay({
         ...prices,
+        method,
         ids,
         requestId,
         email: e.currentTarget.elements.email?.value,
@@ -113,6 +117,11 @@ export function Delivery({
       try {
         sessionStorage.setItem("thrift-payment", result.ref);
       } catch {}
+      if (result.mode === "upi") {
+        rememberOrder(result.ref);
+        done(result);
+        return;
+      }
       location.assign(result.url);
     } catch (err) {
       setError(err.message);
@@ -137,11 +146,21 @@ export function Delivery({
           demo uses a fictional address in Orders.
         </div>
       ) : (
+        !manual &&
         db.paymentMode === "test" && (
           <div className="notice">
             Razorpay test mode · Use sample details only.
           </div>
         )
+      )}
+      {db.upi && db.paymentMode === "live" && (
+        <label>
+          Payment method
+          <select value={method} onChange={(e) => choose(e.target.value)}>
+            <option value="upi">Direct UPI</option>
+            <option value="razorpay">Razorpay</option>
+          </select>
+        </label>
       )}
       <h3>Deliver to India</h3>
       {account?.addresses.length > 0 && (
@@ -194,8 +213,10 @@ export function Delivery({
       {!__DEMO__ && (
         <small>
           We use your contact and address to fulfil this order and share
-          delivery details with the courier. Razorpay handles payment. Your
-          pieces are held for 20 minutes once checkout opens.
+          delivery details with the courier.{" "}
+          {manual
+            ? "We’ll hold your pieces for 15 minutes. Submit your UPI reference to keep them reserved during our 4–5 hour review."
+            : "Razorpay handles payment. Your pieces are held for 20 minutes once checkout opens."}
         </small>
       )}
       {outdated && (
@@ -214,7 +235,9 @@ export function Delivery({
           ? "Checking stock…"
           : __DEMO__
             ? "Simulate payment · " + money(prices.total)
-            : "Pay " + money(prices.total) + " with Razorpay"}
+            : manual
+              ? "Continue to UPI · " + money(prices.total)
+              : "Pay " + money(prices.total) + " with Razorpay"}
       </button>
       <button type="button" className="link" disabled={busy} onClick={back}>
         {requestId ? "Back to requests" : "Back to bag"}
@@ -222,21 +245,29 @@ export function Delivery({
     </form>
   );
 }
-export function Confirmation({ initial, finish, close }) {
+export function Confirmation({ initial, finish, close, phone, now }) {
   const [result, set] = useState(initial),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   const ran = useRef(false);
+  function accept(r) {
+    fail("");
+    set(r);
+    if (r.state !== "pending") {
+      forget();
+      finish(r);
+    }
+  }
+  function leave() {
+    forget();
+    close();
+  }
   async function check() {
     wait(true);
     fail("");
     try {
       const r = await receipt(initial.ref);
-      set(r);
-      if (r.state !== "pending") {
-        forget();
-        finish(r);
-      }
+      accept(r);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -249,6 +280,14 @@ export function Confirmation({ initial, finish, close }) {
       check();
     }
   }, []);
+  if (result.mode === "upi")
+    return (
+      <UPIPanel
+        result={result}
+        {...{ phone, now, busy, check, error, leave }}
+        onResult={accept}
+      />
+    );
   const paid = ["paid", "shipped"].includes(result.state);
   const pending = !result.state || result.state === "pending";
   return (
@@ -306,6 +345,7 @@ export function Confirmation({ initial, finish, close }) {
           Check payment status
         </button>
       )}
+      {!__DEMO__ && <Support phone={phone} order={initial.ref} />}
       <button
         className={pending ? "link" : "btn"}
         onClick={() => {
@@ -319,6 +359,7 @@ export function Confirmation({ initial, finish, close }) {
   );
 }
 export function Orders({ refresh }) {
+  const [query, search] = useState("");
   const [data, set] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -337,15 +378,25 @@ export function Orders({ refresh }) {
   useEffect(() => {
     reload();
   }, []);
+  const term = query.toLowerCase().replace(/^\s*#/, "").trim();
+  const visible = data?.orders.filter(
+    (o) =>
+      !term ||
+      [short(o.ref), o.utr, o.delivery?.name, o.delivery?.phone].some((v) =>
+        v?.toLowerCase().includes(term),
+      ),
+  );
   return (
     <div className="stack orderList">
       <div className="orderHeading">
         <h3>
-          {data?.mode === "demo"
-            ? "Sample orders"
-            : data?.mode === "test"
-              ? "Test orders"
-              : "Online orders"}
+          {data?.upi
+            ? "Orders"
+            : data?.mode === "demo"
+              ? "Sample orders"
+              : data?.mode === "test"
+                ? "Test orders"
+                : "Online orders"}
         </h3>
         <button className="link" disabled={busy} onClick={() => reload()}>
           <RefreshCw size={16} /> Refresh
@@ -363,9 +414,16 @@ export function Orders({ refresh }) {
           <small>Includes delivery, before fees and refunds</small>
         </div>
       )}
-      {data && !data.mode && (
+      {data?.orders.some((o) => o.state === "review") && (
+        <div className="reviewNotify" role="status">
+          {data.orders.filter((o) => o.state === "review").length} awaiting
+          payment review
+        </div>
+      )}
+      {data && !data.mode && !data.upi && (
         <p className="notice">
-          Razorpay is disconnected. Add the payment configuration before launch.
+          Direct UPI is off or the shop origin is missing. Check Store settings
+          and SHOP_ORIGIN.
         </p>
       )}
       {error && (
@@ -375,15 +433,40 @@ export function Orders({ refresh }) {
       )}
       {busy && !data && <p>Loading orders…</p>}
       {data && !data.orders.length && <p>No online orders yet.</p>}
-      {data?.orders.map((o) => {
+      {!!data?.orders.length && (
+        <label>
+          Find an order
+          <input
+            type="search"
+            autoComplete="off"
+            value={query}
+            placeholder="Order number, UTR, name or phone"
+            onChange={(e) => search(e.target.value)}
+          />
+          {data.orders.length === 100 && (
+            <small>Searching the 100 orders shown</small>
+          )}
+        </label>
+      )}
+      {!!data?.orders.length && !visible.length && (
+        <p role="status">No matches in the orders shown.</p>
+      )}
+      {visible?.map((o) => {
         const d = o.delivery;
         return (
-          <article key={o.ref} className="shipment">
+          <article
+            key={o.ref}
+            className={"shipment " + (o.state === "review" ? "forReview" : "")}
+          >
             <div className="orderHeading">
               <b>#{short(o.ref)}</b>
               <span className="stateLabel">
                 {o.mode !== "live" && o.mode + " · "}
-                {o.state}
+                {o.state === "review"
+                  ? "Needs review"
+                  : o.state === "cancelled"
+                    ? "Declined"
+                    : o.state}
               </span>
             </div>
             <small>{ist(o.created)}</small>
@@ -400,7 +483,18 @@ export function Orders({ refresh }) {
               <strong>Total {money(o.total)}</strong>
             </div>
             {o.link && <small>Razorpay · {o.link}</small>}
-            {o.state === "pending" && (
+            {o.state === "review" && (
+              <Review order={o} busy={busy} decide={reload} />
+            )}
+            {o.utr && o.state !== "review" && (
+              <small>UPI reference · {o.utr}</small>
+            )}
+            {o.mode === "upi" && o.state === "pending" && (
+              <small>
+                Waiting for a UPI reference · Hold ends {ist(o.expires)}
+              </small>
+            )}
+            {o.mode !== "upi" && o.state === "pending" && (
               <small>
                 Payment pending · Link ends {ist(o.expires)}. Wait for
                 confirmation before shipping.
@@ -441,7 +535,9 @@ export function Orders({ refresh }) {
                 </label>
                 <button className="btn" disabled={busy}>
                   <Truck size={18} />
-                  {o.mode === "live" ? "Mark shipped" : "Simulate shipment"}
+                  {["live", "upi"].includes(o.mode)
+                    ? "Mark shipped"
+                    : "Simulate shipment"}
                 </button>
               </form>
             )}

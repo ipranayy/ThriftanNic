@@ -51,6 +51,7 @@ import {
   liveEvent,
   offerEnd,
 } from "./store";
+import { Support, Recent, recentOrders } from "./upi";
 import { Delivery, Confirmation, initialReference } from "./payment";
 import { summary } from "./checkout";
 import Seller from "./seller";
@@ -586,10 +587,14 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
       localStorage.setItem("thrift-bag", JSON.stringify(ids));
     } catch {}
   }
+  function track(ref) {
+    confirmOrder({ ref });
+    show("confirmation");
+  }
   function finish(r) {
     run();
     selectOffer(null);
-    if (["paid", "shipped"].includes(r.state))
+    if (["review", "paid", "shipped"].includes(r.state))
       update(bag.filter((id) => !r.ids.includes(id)));
     refresh();
   }
@@ -1139,6 +1144,10 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           <Heart size={17} /> Favourites
         </button>
         <button onClick={() => browse("Archive")}>Sold archive</button>
+        {!__DEMO__ && <Support phone={settings.phone} />}
+        {!__DEMO__ && recentOrders().length > 0 && (
+          <button onClick={() => show("bag")}>Track order</button>
+        )}
         <button onClick={() => show("help")}>Shipping & returns</button>
         <a
           href="https://www.instagram.com/thriftannic/"
@@ -1279,6 +1288,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               db={db}
               run={run}
               view={panel}
+              track={track}
               open={openMember}
               busy={working}
               error={message}
@@ -1302,6 +1312,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               ))}
               <button onClick={() => browse("Archive")}>Sold archive</button>
               <button onClick={() => show("help")}>Shipping & returns</button>
+              {!__DEMO__ && <Support phone={settings.phone} />}
               <a href={sellerLink}>Seller dashboard</a>
             </div>
           )}
@@ -1309,10 +1320,18 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             <div className="stack">
               <h3>How to order</h3>
               <p>
-                {db.paymentMode
+                {db.upi || db.paymentMode
                   ? "Check out as a guest for delivery in India. When a delivery fee needs confirmation, ask the seller on WhatsApp."
                   : "Send your bag to the seller on WhatsApp to confirm availability and payment."}
               </p>
+              {db.upi && (
+                <p>
+                  Pay by UPI and submit your 12-digit reference within 15
+                  minutes. We typically confirm orders within 4–5 hours. If you
+                  already paid, please contact us before paying again.
+                </p>
+              )}
+              {!__DEMO__ && <Support phone={settings.phone} />}
               <h3>Privacy</h3>
               <p>
                 We use order details for payments and delivery. The shop keeps
@@ -1434,6 +1453,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             <Bag
               {...{ bag, db, now, update, browse, refresh }}
               signedIn={!!account}
+              track={track}
               checkout={() => {
                 selectOffer(null);
                 show("delivery");
@@ -1465,7 +1485,14 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             />
           )}
           {panel === "confirmation" && (
-            <Confirmation initial={result} finish={finish} close={close} />
+            <Confirmation
+              key={result.ref}
+              phone={settings.phone}
+              now={now}
+              initial={result}
+              finish={finish}
+              close={close}
+            />
           )}
         </Sheet>
       )}
@@ -1603,7 +1630,17 @@ function Detail({ p, now, add, inBag, saved, favourite, working }) {
     </div>
   );
 }
-function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
+function Bag({
+  track,
+  signedIn,
+  bag,
+  db,
+  now,
+  update,
+  browse,
+  refresh,
+  checkout,
+}) {
   const [draft, set] = useState(""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -1611,7 +1648,8 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
   const valid =
     list.length > 0 && list.every((p) => p && status(p, now) === "live");
   const estimate = valid ? quote(db, bag, now) : null;
-  const online = valid && db.paymentMode ? summary(db, bag, now) : null;
+  const online =
+    valid && (db.upi || db.paymentMode) ? summary(db, bag, now) : null;
   const canPay = online?.total != null;
   async function prepare() {
     wait(true);
@@ -1646,6 +1684,7 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
   }
   return (
     <div className="stack bag">
+      {!__DEMO__ && <Recent open={track} />}
       {!bag.length && <p>Your bag is empty.</p>}
       {list.map((p, i) => (
         <div className="row" key={bag[i]}>
@@ -1716,9 +1755,11 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
               <small className="text-center">
                 {__DEMO__
                   ? "Demo checkout · No charge"
-                  : db.paymentMode === "test"
-                    ? "Razorpay test mode"
-                    : "Pay with Razorpay · No account needed"}
+                  : db.upi
+                    ? "Pay by UPI · No account needed"
+                    : db.paymentMode === "test"
+                      ? "Razorpay test mode"
+                      : "Pay with Razorpay · No account needed"}
               </small>
             </>
           ) : (
@@ -1738,7 +1779,7 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
                 : __DEMO__
                   ? "Preview WhatsApp message"
                   : canPay
-                    ? "Ask on WhatsApp"
+                    ? "Order on WhatsApp"
                     : "Continue to WhatsApp"}
             </button>
           ) : (

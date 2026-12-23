@@ -79,3 +79,6 @@ export const logout = async () =>
   __DEMO__
     ? (await import("./demo")).customer({ type: "logout" })
     : call("/api/auth/logout", {});
+
+export const submitUPI = (input) => call("/api/upi", input);
+export const reviewCount = () => call("/admin/api/reviews");

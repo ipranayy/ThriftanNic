@@ -197,7 +197,25 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
           (Number.isSafeInteger(fee) && fee >= 0 && fee <= 999900),
         "Enter a valid flat delivery charge.",
       );
+      const primary = string(s.upiPrimary, 90).toLowerCase(),
+        backup = string(s.upiBackup, 90).toLowerCase(),
+        name = string(s.upiName, 70);
+      const validID = (v) =>
+        /^[a-z0-9][a-z0-9._-]{1,63}@[a-z0-9][a-z0-9.-]{1,23}$/.test(v);
+      requireThat(!primary || validID(primary), "Check the primary UPI ID.");
+      requireThat(
+        !backup || (validID(backup) && backup !== primary),
+        "Enter a different, valid backup UPI ID.",
+      );
+      requireThat(
+        !s.upiEnabled || (primary && name && !/[\x00-\x1f]/.test(name)),
+        "Add the recipient name and primary UPI ID to enable checkout.",
+      );
       db.settings = {
+        upiEnabled: !!s.upiEnabled,
+        upiName: name,
+        upiPrimary: primary,
+        upiBackup: backup,
         fee,
         phone,
         hero: s.hero || "",
@@ -361,7 +379,10 @@ export function publicView(db, now = Date.now()) {
   return {
     stories: db.stories || [],
     event: e ? { ...e, ids: e.ids.filter((id) => shown.has(id)) } : null,
-    settings: db.settings,
+    // Payee details are returned only to a checkout with an active hold.
+    settings: Object.fromEntries(
+      Object.entries(db.settings).filter(([k]) => !k.startsWith("upi")),
+    ),
     items: db.items
       .filter((p) => shown.has(p.id) || p.state === "sold")
       .map((p) => (e ? eventPiece(db, p) : p))

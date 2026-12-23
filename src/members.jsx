@@ -14,6 +14,7 @@ import {
 import { photo, requestQueue, logout } from "./api";
 import { delivery, example } from "./checkout";
 import { money, ist, code } from "./store";
+import { Support } from "./upi";
 import { AddressFields } from "./payment";
 import { details } from "./requests";
 
@@ -296,6 +297,8 @@ const labels = {
   offered: "Offer ready",
   accepted: "Accepted",
   pending: "Payment pending",
+  review: "Under review",
+  cancelled: "Declined",
   paid: "Paid",
   shipped: "Shipped",
   declined: "Declined",
@@ -529,6 +532,7 @@ export function Member({
   busy,
   error,
   checkout,
+  track,
 }) {
   if (!account)
     return (
@@ -641,7 +645,7 @@ export function Member({
             <RequestCard
               key={r.id}
               {...{ r, run, busy, checkout }}
-              online={db.paymentMode}
+              online={db.upi || db.paymentMode}
             />
           ))}
         </>
@@ -680,6 +684,28 @@ export function Member({
               ))}
               <b>{money(o.total)}</b>
               {o.tracking && <p>Tracking · {o.tracking}</p>}
+              {o.mode === "upi" && (
+                <>
+                  {o.state === "review" && (
+                    <small>
+                      We’ve received your order. Reviews typically take 4–5
+                      hours.
+                    </small>
+                  )}
+                  {o.state === "cancelled" && (
+                    <small>
+                      We couldn’t confirm payment. Contact support if money left
+                      your account.
+                    </small>
+                  )}
+                  <button className="link" onClick={() => track(o.ref)}>
+                    {o.state === "pending"
+                      ? "Resume UPI payment"
+                      : "View order status"}
+                  </button>
+                  <Support phone={db.settings.phone} order={o.ref} />
+                </>
+              )}
             </article>
           ))
         ))}
