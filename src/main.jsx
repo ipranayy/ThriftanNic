@@ -26,6 +26,7 @@ import {
   Sparkles,
   ArrowUpRight,
   Tag,
+  Gem,
   Shirt,
   Store,
   Pause,
@@ -296,40 +297,118 @@ function Deadline({ p, now }) {
     </time>
   );
 }
-function Customers({ stories }) {
-  const [count, more] = useState(3);
-  if (!stories?.length) return null;
+const Customers = React.memo(function Customers({ stories = [] }) {
+  const track = useRef(null);
+  const [view, setView] = useState(null);
+  const [overflow, setOverflow] = useState(false);
+  const total = stories.length;
+  useEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    const measure = () => setOverflow(row.scrollWidth > row.clientWidth + 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [total]);
+  if (!total) return null;
+  function slide(direction) {
+    const row = track.current;
+    if (row.children.length < 2) return;
+    const stride = row.children[1].offsetLeft - row.children[0].offsetLeft;
+    const max = row.scrollWidth - row.clientWidth;
+    const left = row.scrollLeft;
+    const next =
+      direction > 0 && left >= max - 2
+        ? 0
+        : direction < 0 && left <= 2
+          ? max
+          : (Math.round(left / stride) + direction) * stride;
+    row.scrollTo({ left: next });
+  }
   return (
-    <section className="journal customers">
+    <section
+      className="journal customers"
+      aria-label="Our customers"
+      aria-roledescription="carousel"
+    >
       <header>
         <div>
           <small>Worn by you</small>
           <h2>Our customers</h2>
         </div>
-        {stories.length > count && (
-          <button onClick={() => more(count + 3)}>
-            More reviews <Plus size={17} />
-          </button>
+        {overflow && (
+          <div className="reviewNav">
+            <button
+              aria-label="Previous review"
+              aria-controls="customer-stories"
+              onClick={() => slide(-1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              aria-label="Next review"
+              aria-controls="customer-stories"
+              onClick={() => slide(1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
         )}
       </header>
-      <div className="stories">
-        {stories.slice(0, count).map((x, i) => (
-          <figure key={i}>
-            <img
-              src={x.photo}
-              loading="lazy"
-              alt={"Customer style · " + x.name}
-            />
-            <figcaption>
-              <blockquote>“{x.review}”</blockquote>
-              <b>— {x.name}</b>
-            </figcaption>
-          </figure>
+      <div
+        className="stories"
+        id="customer-stories"
+        ref={track}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          e.preventDefault();
+          const cards = Array.from(track.current.children);
+          const next =
+            (cards.indexOf(e.target) +
+              (e.key === "ArrowLeft" ? -1 : 1) +
+              cards.length) %
+            cards.length;
+          cards[next].focus({ preventScroll: true });
+          cards[next].scrollIntoView({ block: "nearest", inline: "nearest" });
+        }}
+      >
+        {stories.map((x, i) => (
+          <button
+            key={x.photo + i}
+            type="button"
+            className="storySlide"
+            aria-haspopup="dialog"
+            aria-label={
+              "Read review by " + x.name + ", " + (i + 1) + " of " + total
+            }
+            onClick={() => setView(x)}
+          >
+            <img loading="lazy" decoding="async" src={x.photo} alt="" />
+            <span className="storyCopy">
+              <span className="quoteText">“{x.review}”</span>
+              <b>{x.name}</b>
+              <span className="storyOpen">
+                View story <ArrowUpRight size={14} />
+              </span>
+            </span>
+          </button>
         ))}
       </div>
+      {view && (
+        <Sheet title="Customer story" close={() => setView(null)}>
+          <figure className="fullStory">
+            <img src={view.photo} alt={"Customer style · " + view.name} />
+            <figcaption>
+              <blockquote>“{view.review}”</blockquote>
+              <b>— {view.name}</b>
+            </figcaption>
+          </figure>
+        </Sheet>
+      )}
     </section>
   );
-}
+});
 function Shop({ db, now, refresh, Logo, Sheet }) {
   const { settings } = db;
   const items = db.items.filter((p) => status(p, now) !== "draft");
@@ -562,7 +641,8 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           b.created - a.created
         : (price(a, now) - price(b, now)) * (sort === "asc" ? 1 : -1),
   );
-  function add() {
+  function add(product) {
+    if (!product || status(product, appTime()) !== "live") return;
     if (!bag.includes(product.id)) {
       if (bag.length >= 20)
         return alert("Please enquire about up to 20 pieces at once.");
@@ -738,23 +818,78 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           )}
           <div className="shopBar">
             <h2>
-              {archive
-                ? "Sold archive"
-                : feature
-                  ? "Featured picks"
-                  : query
-                    ? "Results"
-                    : onEvent
-                      ? "Event pieces"
-                      : dept || category || "New arrivals"}
+              <Gem aria-hidden="true" size={18} />
+              <span>
+                {archive
+                  ? "Sold archive"
+                  : feature
+                    ? "Featured picks"
+                    : query
+                      ? "Results"
+                      : onEvent
+                        ? "Event pieces"
+                        : dept || category || "New arrivals"}
+              </span>
+              <Gem aria-hidden="true" size={18} />
             </h2>
-            <div className="tools">
-              {!archive && (
+          </div>
+          {!archive && (
+            <div className="browseRow">
+              <div className="typeRail">
+                <button
+                  className={!category && !feature ? "chosen" : ""}
+                  onClick={() => {
+                    cat("");
+                    highlight(false);
+                  }}
+                >
+                  All pieces
+                </button>
+                {items.some(
+                  (p) =>
+                    p.featured &&
+                    status(p, now) === "live" &&
+                    (!dept || dept === department(p)) &&
+                    (!onEvent || sale.ids.includes(p.id)),
+                ) && (
+                  <button
+                    className={feature ? "chosen" : ""}
+                    onClick={() => {
+                      cat("");
+                      highlight(!feature);
+                    }}
+                  >
+                    <Star size={14} fill="currentColor" />
+                    Featured
+                  </button>
+                )}
+                {choices
+                  .filter((c) =>
+                    items.some(
+                      (p) =>
+                        p.state === "live" &&
+                        p.category === c &&
+                        (!dept || dept === department(p)) &&
+                        (!onEvent || sale.ids.includes(p.id)),
+                    ),
+                  )
+                  .map((c) => (
+                    <button
+                      key={c}
+                      className={category === c ? "chosen" : ""}
+                      onClick={() => {
+                        highlight(false);
+                        cat(c);
+                      }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+              </div>{" "}
+              <div className="tools">
                 <button onClick={() => show("filter")}>
                   <SlidersHorizontal size={18} /> Filter
                 </button>
-              )}
-              {!archive && (
                 <label className="sort">
                   {sort === "new"
                     ? "Sort by"
@@ -772,60 +907,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                     <option value="desc">Price high to low</option>
                   </select>
                 </label>
-              )}
-            </div>
-          </div>
-          {!archive && (
-            <div className="typeRail">
-              <button
-                className={!category && !feature ? "chosen" : ""}
-                onClick={() => {
-                  cat("");
-                  highlight(false);
-                }}
-              >
-                All pieces
-              </button>
-              {items.some(
-                (p) =>
-                  p.featured &&
-                  status(p, now) === "live" &&
-                  (!dept || dept === department(p)) &&
-                  (!onEvent || sale.ids.includes(p.id)),
-              ) && (
-                <button
-                  className={feature ? "chosen" : ""}
-                  onClick={() => {
-                    cat("");
-                    highlight(!feature);
-                  }}
-                >
-                  <Star size={14} fill="currentColor" />
-                  Featured
-                </button>
-              )}
-              {choices
-                .filter((c) =>
-                  items.some(
-                    (p) =>
-                      p.state === "live" &&
-                      p.category === c &&
-                      (!dept || dept === department(p)) &&
-                      (!onEvent || sale.ids.includes(p.id)),
-                  ),
-                )
-                .map((c) => (
-                  <button
-                    key={c}
-                    className={category === c ? "chosen" : ""}
-                    onClick={() => {
-                      highlight(false);
-                      cat(c);
-                    }}
-                  >
-                    {c}
-                  </button>
-                ))}
+              </div>
             </div>
           )}
           {!!(dept || query || size || available || category || feature) && (
@@ -883,17 +965,33 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                         )
                       )}
                     </div>
-                    <Deadline p={p} now={now} />
                     <div className="name">
                       <strong>{p.name}</strong>
-                      {!archive && <Cost p={p} now={now} />}
                     </div>
                     <p>
-                      {[department(p), p.size, p.fit]
+                      {[department(p), p.size, p.fit || "One of one"]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
+                    <Deadline p={p} now={now} />
                   </button>
+                  {!archive && (
+                    <div className="pieceActions">
+                      <div className="priceLabel">
+                        <Tag size={16} aria-hidden="true" />
+                        <Cost p={p} now={now} />
+                      </div>
+                      {status(p, now) === "live" && (
+                        <button
+                          type="button"
+                          className="quickBag"
+                          onClick={() => add(p)}
+                        >
+                          {bag.includes(p.id) ? "View bag" : "Add to bag"}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {!archive && (
                     <button
                       className="heartBtn"
@@ -1249,7 +1347,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               <Detail
                 p={product}
                 now={now}
-                add={add}
+                add={() => add(product)}
                 inBag={bag.includes(itemId)}
                 saved={saved.includes(itemId)}
                 favourite={() => favourite(itemId)}
