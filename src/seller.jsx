@@ -29,6 +29,7 @@ import {
   percent,
   status,
   mins,
+  ist,
 } from "./store";
 const tabs = ["Live", "Reserved", "Drafts", "Sold"];
 export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
@@ -166,6 +167,13 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
             →
           </span>
         </button>
+        <button
+          className="orderButton"
+          onClick={() => open({ type: "Our customers" })}
+        >
+          <ImagePlus size={18} /> Our customers{" "}
+          <span>{db.stories?.length || 0} published · Manage →</span>
+        </button>
         <div className="tabs">
           {tabs.map((t) => (
             <button
@@ -256,6 +264,16 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
                   {p.name}
                 </h3>
                 <small>
+                  {!!p.listUntil && (
+                    <b className="wine">
+                      {p.listUntil <= now
+                        ? p.checkout
+                          ? "Checkout pending"
+                          : "Listing ended · Publish to relist"
+                        : "Listed until " + ist(p.listUntil)}
+                      <br />
+                    </b>
+                  )}
                   {code(p.id)} · {department(p)} · {p.size} ·{" "}
                   {money(price(display, now))}{" "}
                   {!!percent(display, now) &&
@@ -328,7 +346,9 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
       )}
       {panel && (
         <Sheet title={panel.type} close={() => !busy && open(null)}>
-          {panel.type === "Event sale" ? (
+          {panel.type === "Our customers" ? (
+            <Stories stories={db.stories || []} busy={busy} run={run} />
+          ) : panel.type === "Event sale" ? (
             <EventEditor {...{ db, now, busy, run }} />
           ) : panel.type === "Orders" ? (
             <Orders refresh={refresh} />
@@ -345,7 +365,13 @@ export default function Seller({ db, now, Logo, Sheet, save, busy, refresh }) {
           ) : panel.type === "Store settings" ? (
             <Settings value={db.settings} busy={busy} run={run} />
           ) : (
-            <Edit key={panel.p?.id || 0} p={panel.p} run={run} busy={busy} />
+            <Edit
+              key={panel.p?.id || 0}
+              p={panel.p}
+              now={now}
+              run={run}
+              busy={busy}
+            />
           )}
         </Sheet>
       )}
@@ -574,7 +600,13 @@ function Promo({ items, run, now, busy }) {
     </form>
   );
 }
-function Photos({ values, update, setLoading, limit = 5 }) {
+function Photos({
+  values,
+  update,
+  setLoading,
+  limit = 5,
+  caption = "Choose campaign photo",
+}) {
   const [working, wait] = useState(false);
   async function add(e) {
     const files = [...e.target.files];
@@ -626,7 +658,7 @@ function Photos({ values, update, setLoading, limit = 5 }) {
           {working
             ? "Compressing and uploading…"
             : limit === 1
-              ? "Choose campaign photo"
+              ? caption
               : "Add photos · up to 5"}
           <input
             disabled={working}
@@ -640,7 +672,122 @@ function Photos({ values, update, setLoading, limit = 5 }) {
     </div>
   );
 }
-function Edit({ p, run, busy }) {
+function Stories({ stories, busy, run }) {
+  const [index, pick] = useState(null),
+    [pics, set] = useState([]),
+    [working, wait] = useState(false);
+  const entry = stories[index];
+  if (index === null)
+    return (
+      <div className="stack">
+        <p>
+          Publish up to 24 customer photos and reviews above the footer. Newest
+          first.
+        </p>
+        <button
+          className="btn"
+          disabled={stories.length >= 24}
+          onClick={() => pick(-1)}
+        >
+          Add customer
+        </button>
+        {stories.map((x, i) => (
+          <div className="storyRow" key={i}>
+            <img src={x.photo} alt="" />
+            <div>
+              <b>{x.name}</b>
+              <p>{x.review}</p>
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  set([x.photo]);
+                  pick(i);
+                }}
+              >
+                Edit
+              </button>
+              <button
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  if (confirm("Remove this photo and review from the shop?"))
+                    run(
+                      { type: "story", index: i, remove: true },
+                      "Review removed",
+                    );
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        run(
+          {
+            type: "story",
+            index,
+            value: {
+              name: data.get("name"),
+              review: data.get("review"),
+              photo: pics[0],
+              consent: data.has("consent"),
+            },
+          },
+          "Customer story published",
+        );
+      }}
+    >
+      <Photos
+        values={pics}
+        update={set}
+        setLoading={wait}
+        limit={1}
+        caption="Choose customer photo"
+      />
+      <label>
+        Public name or initials
+        <input name="name" required maxLength={50} defaultValue={entry?.name} />
+      </label>
+      <label>
+        Customer review
+        <textarea
+          name="review"
+          rows={5}
+          required
+          maxLength={400}
+          defaultValue={entry?.review}
+        />
+      </label>
+      <label>
+        <input type="checkbox" required name="consent" /> I have permission to
+        publish this photo, name and review.
+      </label>
+      <button className="btn" disabled={!pics.length || busy || working}>
+        Publish review
+      </button>
+      <button
+        type="button"
+        disabled={busy || working}
+        onClick={() => {
+          pick(null);
+          set([]);
+        }}
+      >
+        Cancel
+      </button>
+    </form>
+  );
+}
+function Edit({ now, p, run, busy }) {
   const [pics, update] = useState(p?.photos || []),
     [working, wait] = useState(false);
   function submit(e) {
@@ -655,6 +802,7 @@ function Edit({ p, run, busy }) {
         value: {
           ...v,
           photos: pics,
+          listUntil: v.listUntil ? Date.parse(v.listUntil + "+05:30") : 0,
           price: Math.round(Number(v.price) * 100),
           included: !!v.included,
         },
@@ -755,6 +903,24 @@ function Edit({ p, run, busy }) {
         <input name="included" type="checkbox" defaultChecked={p?.included} />{" "}
         Shipping included
       </label>
+      {p?.state !== "sold" && (
+        <label>
+          List until (optional · IST)
+          <input
+            type="datetime-local"
+            name="listUntil"
+            defaultValue={
+              p?.listUntil > now
+                ? new Date(p.listUntil + 19800000).toISOString().slice(0, 16)
+                : ""
+            }
+          />
+          <small>
+            Show a countdown, then move to Drafts. Leave blank to keep listed.
+            Existing checkouts can finish.
+          </small>
+        </label>
+      )}
       {!pics.length && <small>Add a photo to save this piece.</small>}
       <button className="btn" disabled={busy || working || !pics.length}>
         {p ? "Save changes" : "Save draft"}

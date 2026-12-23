@@ -129,6 +129,7 @@ async function sweep(env) {
   const { db } = await load(env.DB);
   const used = new Set([
     db.settings.hero,
+    ...(db.stories || []).map((story) => story.photo),
     db.event?.photo,
     ...db.items.flatMap((p) => p.photos),
   ]);

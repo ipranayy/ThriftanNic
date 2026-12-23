@@ -24,13 +24,21 @@ export const money = (n) =>
     minimumFractionDigits: n % 100 ? 2 : 0,
     maximumFractionDigits: 2,
   });
+const expired = (p, now) =>
+  p.state === "live" && !p.checkout && !!p.listUntil && p.listUntil <= now;
 export const status = (p, now = Date.now()) =>
-  p.state === "live" && (p.checkout || p.until > now) ? "reserved" : p.state;
+  expired(p, now)
+    ? "draft"
+    : p.state === "live" && (p.checkout || p.until > now)
+      ? "reserved"
+      : p.state;
 export function liveEvent(db, now = Date.now()) {
   const e = db.event;
   return e?.active &&
     (!e.ends || e.ends > now) &&
-    db.items.some((p) => p.state === "live" && e.ids.includes(p.id))
+    db.items.some(
+      (p) => p.state === "live" && !expired(p, now) && e.ids.includes(p.id),
+    )
     ? e
     : null;
 }
@@ -105,6 +113,35 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
       409,
     );
   switch (a.type) {
+    case "story": {
+      const stories = (db.stories ??= []);
+      const index = a.index;
+      requireThat(
+        index === -1 ||
+          (Number.isInteger(index) && index >= 0 && index < stories.length),
+        "Check the customer entry.",
+      );
+      if (a.remove === true) {
+        requireThat(index !== -1, "Choose a published review.");
+        stories.splice(index, 1);
+      } else {
+        const v = a.value;
+        requireThat(
+          v?.consent === true && typeof v.photo === "string" && photo(v.photo),
+          "Confirm permission and add a photo.",
+        );
+        const story = {
+          name: string(v.name, 50, true),
+          review: string(v.review, 400, true),
+          photo: v.photo,
+        };
+        if (index === -1) {
+          requireThat(stories.length < 24, "Remove an older review first.");
+          stories.unshift(story);
+        } else stories[index] = story;
+      }
+      break;
+    }
     case "event": {
       const v = a.value;
       requireThat(typeof v?.active === "boolean", "Choose a sale status.");
@@ -189,7 +226,20 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
         v.department === undefined || departments.includes(v.department),
         "Choose Men, Women or Unisex.",
       );
+      const listUntil = v.listUntil ?? p?.listUntil ?? 0;
+      requireThat(
+        listUntil === 0 ||
+          (Number.isSafeInteger(listUntil) &&
+            listUntil > now &&
+            listUntil < 8640000000000000),
+        "Choose a future listing deadline in India or clear it.",
+      );
+      if (p && expired(p, now)) {
+        p.state = "draft";
+        p.until = 0;
+      }
       const values = {
+        listUntil,
         department: v.department ?? department(p || {}),
         name: string(v.name, 70, true),
         size: string(v.size, 20, true),
@@ -254,10 +304,12 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
     }
     case "publish": {
       const list = db.items.filter(
-        (x) => a.ids?.includes(x.id) && x.state === "draft",
+        (x) => a.ids?.includes(x.id) && status(x, now) === "draft",
       );
       requireThat(list.length > 0, "Select at least one draft.");
       for (const item of list) {
+        if (item.listUntil && item.listUntil <= now) item.listUntil = 0;
+        item.until = 0;
         item.state = "live";
         item.created = now;
       }
@@ -273,10 +325,11 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
       } else if (a.type === "hold" && current === "live")
         p.until = now + 900000;
       else if (a.type === "release" && current === "reserved") p.until = 0;
-      else if (a.type === "sold" && ["live", "reserved"].includes(current))
+      else if (a.type === "sold" && p.state === "live")
         Object.assign(p, {
           state: "sold",
           soldAt: now,
+          listUntil: 0,
           until: 0,
           featured: false,
           discount: 0,
@@ -301,13 +354,16 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
 export function publicView(db, now = Date.now()) {
   const e = liveEvent(db, now);
   const shown = new Set(
-    db.items.filter((p) => p.state === "live").map((p) => p.id),
+    db.items
+      .filter((p) => p.state === "live" && !expired(p, now))
+      .map((p) => p.id),
   );
   return {
+    stories: db.stories || [],
     event: e ? { ...e, ids: e.ids.filter((id) => shown.has(id)) } : null,
     settings: db.settings,
     items: db.items
-      .filter((p) => p.state === "live" || p.state === "sold")
+      .filter((p) => shown.has(p.id) || p.state === "sold")
       .map((p) => (e ? eventPiece(db, p) : p))
       .map((p) => (p.checkout ? { ...p, checkout: true } : p)),
   };
@@ -325,7 +381,7 @@ export function quote(db, ids, now = Date.now()) {
     return p && eventPiece(db, p);
   });
   if (items.some((p) => !p || status(p, now) !== "live"))
-    throw new Problem("A piece has sold or is on hold. Review your bag.", 409);
+    throw new Problem("A piece is no longer available. Review your bag.", 409);
   const total = items.reduce((n, p) => n + price(p, now), 0),
     included = items.every((p) => p.included);
   const message = [

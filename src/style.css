@@ -2580,3 +2580,572 @@ body:has(.seller) {
     animation: wardrobeIn 0.25s ease-out;
   }
 }
+
+/* The print edition */
+:root {
+  --paper: #faf7ef;
+  --ink: #201c19;
+  --serif: Georgia, "Times New Roman", serif;
+  --rule: 1px solid #33281f40;
+}
+body:has(.catalogue),
+.navBar:not(.sellerNav),
+.phoneDepartments,
+.hero {
+  background: var(--paper);
+  color: var(--ink);
+}
+main:has(.catalogue) {
+  isolation: isolate;
+  position: relative;
+}
+main:has(.catalogue)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.065;
+  mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.navBar:not(.sellerNav),
+.phoneDepartments,
+.hero,
+.typeRail {
+  border-bottom: var(--rule);
+}
+.ribbon,
+.ribbon > button,
+footer,
+.specialHero:before,
+.sourceBanner {
+  background: var(--wine);
+  color: var(--paper);
+}
+.sequence .eventTicker,
+.sequence svg,
+.festivalFlag,
+.specialHero p,
+footer button svg,
+footer a svg,
+footer .logo svg {
+  color: var(--paper);
+}
+footer {
+  border-top: var(--rule);
+}
+footer .igMark {
+  background: none;
+}
+.hero {
+  height: calc(100svh - 37px - clamp(72px, 6.1vw, 94px));
+  min-height: 530px;
+}
+.hero .campaign {
+  width: 57%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 80% 20%;
+  border-left: var(--rule);
+}
+.hero:before {
+  display: none;
+}
+.hero > div {
+  width: 43%;
+  margin: 0;
+  padding: 3vw 4.3vw;
+  color: var(--ink);
+}
+.kicker,
+.journal small,
+.eventSpread small,
+.coverEvent span {
+  font:
+    650 0.71rem/1.5 "Inter Variable",
+    sans-serif;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+.hero .kicker,
+.journal small {
+  color: var(--wine);
+}
+.kicker:before {
+  content: "";
+  display: inline-block;
+  width: 36px;
+  height: 1px;
+  vertical-align: middle;
+  background: currentColor;
+  margin-right: 12px;
+}
+.hero h1 {
+  font: 400 min(10.1vw, 21svh)/0.89 var(--serif);
+  letter-spacing: -0.067em;
+  margin: 2vw 0 3vw;
+}
+.hero h1 em {
+  color: var(--wine);
+}
+.hero .btn {
+  padding: 15px 24px;
+  gap: 30px;
+  min-height: 48px;
+  background: var(--wine);
+  color: var(--paper);
+}
+.coverEvent {
+  display: flex;
+  justify-content: start;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: clamp(22px, 6vh, 75px);
+  padding-top: 15px;
+  border-top: var(--rule);
+  width: 100%;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--wine);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.coverEvent span {
+  width: 100%;
+  color: var(--ink);
+  font-size: 0.63rem;
+}
+.eventSpread {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 4vw;
+  padding: 2.5vw var(--pad);
+  background: var(--wine);
+  color: var(--paper);
+  border-bottom: var(--rule);
+}
+.eventSpread img {
+  width: 24%;
+  height: clamp(120px, 13vw, 240px);
+  object-fit: cover;
+  border: 1px solid #fff8;
+}
+.eventSpread strong {
+  margin-left: auto;
+  border-bottom: 1px solid;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+.eventSpread b,
+.journal h2,
+.archiveIntro h2,
+.specialHero h1,
+.shopBar h2 {
+  display: block;
+  font: 400 clamp(2.4rem, 5.4vw, 7rem)/1.04 var(--serif);
+  letter-spacing: -0.052em;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+.eventSpread b {
+  margin: 8px 0;
+}
+.eventSpread em {
+  font: italic 1.28rem var(--serif);
+}
+.shopBar h2 {
+  font-size: clamp(2rem, 4.2vw, 5rem);
+}
+.shopBar {
+  padding: 3.8vw 0 2vw;
+}
+.typeRail {
+  margin-bottom: 23px;
+}
+.typeRail button {
+  border: var(--rule);
+  background: transparent;
+}
+.typeRail .chosen {
+  background: var(--ink);
+}
+.products {
+  row-gap: 40px;
+}
+.pieceWrap .card {
+  border-bottom: var(--rule);
+  padding-bottom: 16px;
+}
+.card .name {
+  align-items: center;
+  gap: 9px;
+}
+.card .name strong {
+  font-weight: 580;
+}
+.card .cost,
+.detailInfo .cost {
+  position: relative;
+  isolation: isolate;
+  font-weight: 620;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  padding: 5px 10px 5px 22px;
+  margin-left: 11px;
+}
+.card .cost:before,
+.detailInfo .cost:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(0 50%, 12px 0, 100% 0, 100% 100%, 12px 100%);
+  background:
+    radial-gradient(
+      circle at 12px 50%,
+      var(--paper) 2px,
+      #705948 2.5px,
+      #705948 3px,
+      transparent 3.5px
+    ),
+    #ebdfcb;
+}
+.card .cost:after,
+.detailInfo .cost:after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  width: 22px;
+  height: 9px;
+  border: 1px solid #847660;
+  border-radius: 50%;
+  top: calc(50% - 5px);
+  transform: rotate(-13deg);
+}
+.deadline {
+  display: block;
+  font:
+    650 0.77rem/1.5 "Inter Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--wine);
+}
+.card .deadline {
+  margin-top: 10px;
+}
+.journal {
+  padding: clamp(36px, 5vw, 90px) var(--pad);
+  border-top: var(--rule);
+}
+.journal header,
+.archiveIntro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 2.4vw;
+  flex-wrap: wrap;
+}
+.journal header button,
+.archiveIntro button {
+  padding-bottom: 4px;
+  border-bottom: 1px solid;
+  color: var(--wine);
+}
+.journal h2 {
+  margin-top: 7px;
+}
+.soldJournal,
+.archiveIntro {
+  background: #f1ebdf;
+}
+.archiveIntro {
+  margin: 0 calc(-1 * var(--pad));
+  padding: 3vw var(--pad);
+  border-bottom: var(--rule);
+}
+.soldStrip,
+.stories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2vw;
+}
+.soldStrip button {
+  position: relative;
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.soldStrip img,
+.stories img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+}
+.soldStrip img {
+  filter: saturate(0.56);
+}
+.soldStrip span {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  background: var(--paper);
+  color: var(--wine);
+  font-size: 0.69rem;
+  letter-spacing: 0.11em;
+  padding: 6px 10px;
+  text-transform: uppercase;
+  font-weight: 700;
+  transform: rotate(-4deg);
+}
+.soldStrip b {
+  font-weight: 500;
+}
+.stories {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3vw;
+}
+.stories figure {
+  border-bottom: var(--rule);
+  padding-bottom: 22px;
+  overflow-wrap: anywhere;
+}
+.stories blockquote {
+  font: italic clamp(1.3rem, 1.85vw, 2.1rem)/1.28 var(--serif);
+  margin: 20px 0 14px;
+  white-space: pre-line;
+}
+.stories b {
+  font-size: 0.86rem;
+  color: var(--wine);
+}
+.stories figure:only-child {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  align-items: center;
+  gap: 5vw;
+}
+.storyRow {
+  display: flex;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  border-top: var(--rule);
+  padding-top: 14px;
+}
+.storyRow img {
+  width: 82px;
+  height: 100px;
+  object-fit: cover;
+  flex: none;
+}
+.storyRow button {
+  margin: 12px 20px 0 0;
+}
+@media (max-width: 950px) {
+  .hero {
+    height: calc(100svh - 129px);
+  }
+  .hero > div {
+    width: 47%;
+  }
+  .hero .campaign {
+    width: 53%;
+    object-position: 73% center;
+  }
+}
+@media (max-width: 720px) {
+  .hero {
+    height: auto;
+    min-height: calc(100svh - 129px);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero .campaign {
+    position: relative;
+    flex: 1 0 auto;
+    width: 100%;
+    height: 42svh;
+    min-height: 225px;
+    object-position: 76% 16%;
+    border: 0;
+    border-bottom: var(--rule);
+  }
+  .hero > div {
+    width: 100%;
+    margin: 0;
+    padding: 26px 5vw 22px;
+  }
+  .hero h1 {
+    font-size: clamp(3.7rem, 15vw, 6.8rem);
+    margin: 16px 0 22px;
+  }
+  .hero .btn {
+    position: absolute;
+    right: 5vw;
+    top: 100px;
+    gap: 6px;
+    padding: 12px;
+    font-size: 0.84rem;
+  }
+  .coverEvent {
+    margin-top: 20px;
+    padding-top: 12px;
+    font-size: 0.85rem;
+  }
+  .coverEvent span {
+    width: auto;
+    padding-right: 8px;
+    border-right: var(--rule);
+  }
+  .eventSpread {
+    padding: 22px var(--pad);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px 16px;
+  }
+  .eventSpread img {
+    width: 26vw;
+    height: 32vw;
+    grid-row: 1/3;
+  }
+  .eventSpread span,
+  .eventSpread strong {
+    grid-column: 2;
+  }
+  .eventSpread span:first-child,
+  .eventSpread span:first-child + strong {
+    grid-column: 1/-1;
+  }
+  .eventSpread small {
+    font-size: 0.6rem;
+  }
+  .eventSpread b {
+    font-size: 2rem;
+  }
+  .eventSpread em {
+    font-size: 1rem;
+  }
+  .eventSpread strong {
+    margin: 0;
+    justify-self: start;
+    font-size: 0.8rem;
+    padding-bottom: 1px;
+  }
+  .journal header {
+    margin-bottom: 20px;
+  }
+  .journal header button {
+    font-size: 0.84rem;
+  }
+  .soldStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .stories {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .stories figure,
+  .stories figure:only-child {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .stories img {
+    aspect-ratio: 1/1;
+    object-position: center 25%;
+  }
+  .shopBar h2 {
+    font-size: clamp(1.42rem, 6.8vw, 2.5rem);
+  }
+  .shopBar {
+    padding: 22px 0;
+  }
+  .card .cost {
+    font-size: 0.78rem;
+    gap: 4px;
+    padding-right: 6px;
+  }
+  .card .deadline {
+    font-size: 0.68rem;
+  }
+  .archiveIntro {
+    padding: 28px var(--pad);
+  }
+}
+.hero > div {
+  position: relative;
+}
+.specialHero strong,
+.festivalFlag,
+.navBar nav .eventLink,
+.phoneDepartments .eventLink {
+  background: var(--paper);
+  color: var(--wine);
+}
+.festivalFlag {
+  background: var(--wine);
+  color: var(--paper);
+}
+.specialHero strong {
+  transform: none;
+  font-weight: 600;
+}
+.igMark {
+  background: transparent !important;
+}
+.soldStrip {
+  grid-template-columns: repeat(auto-fit, minmax(20%, 1fr));
+}
+@media (min-width: 721px) {
+  .soldJournal:has(.soldStrip button:only-child) {
+    display: grid;
+    grid-template-columns: 1fr 34%;
+    gap: 5vw;
+    align-items: center;
+  }
+  .soldJournal:has(.soldStrip button:only-child) header {
+    display: grid;
+    justify-items: start;
+    margin: 0;
+  }
+  .soldStrip button:only-child img {
+    aspect-ratio: 6/5;
+    object-position: 50% 30%;
+  }
+}
+@media (max-width: 950px) {
+  .hero .campaign {
+    object-position: 71% center;
+  }
+}
+@media (max-width: 720px) {
+  .hero .kicker {
+    display: block;
+    font-size: 0.61rem;
+  }
+  .hero .campaign {
+    object-position: 74% 16%;
+  }
+  .hero .btn {
+    top: clamp(88px, 20vw, 145px);
+  }
+  .soldStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soldStrip button:only-child {
+    grid-column: 1/-1;
+  }
+  .soldStrip button:only-child img {
+    aspect-ratio: 6/5;
+    object-position: 50% 30%;
+  }
+}

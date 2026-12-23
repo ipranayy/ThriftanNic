@@ -274,8 +274,69 @@ function Cost({ p, now }) {
     </span>
   );
 }
+function Deadline({ p, now }) {
+  if (status(p, now) !== "live") return null;
+  const end = percent(p, now) ? offerEnd(p, now) : 0;
+  const listing = p.listUntil && (!end || p.listUntil <= end);
+  const until = listing ? p.listUntil : end;
+  if (!until || until <= now) return null;
+  const t = Math.ceil((until - now) / 1000);
+  const clock = [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  return (
+    <time
+      className="deadline"
+      title={ist(until)}
+      dateTime={new Date(until).toISOString()}
+    >
+      {listing ? "Listing" : "Offer"} ends in{" "}
+      {t >= 86400 ? Math.floor(t / 86400) + "d " : ""}
+      {clock}
+    </time>
+  );
+}
+function Customers({ stories }) {
+  const [count, more] = useState(3);
+  if (!stories?.length) return null;
+  return (
+    <section className="journal customers">
+      <header>
+        <div>
+          <small>Worn by you</small>
+          <h2>Our customers</h2>
+        </div>
+        {stories.length > count && (
+          <button onClick={() => more(count + 3)}>
+            More reviews <Plus size={17} />
+          </button>
+        )}
+      </header>
+      <div className="stories">
+        {stories.slice(0, count).map((x, i) => (
+          <figure key={i}>
+            <img
+              src={x.photo}
+              loading="lazy"
+              alt={"Customer style · " + x.name}
+            />
+            <figcaption>
+              <blockquote>“{x.review}”</blockquote>
+              <b>— {x.name}</b>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
 function Shop({ db, now, refresh, Logo, Sheet }) {
-  const { items, settings } = db;
+  const { settings } = db;
+  const items = db.items.filter((p) => status(p, now) !== "draft");
+  const sold = items
+    .filter((p) => p.state === "sold")
+    .sort((a, b) => (b.soldAt || 0) - (a.soldAt || 0))
+    .slice(0, 4);
   const [account, member] = useState(null),
     [working, wait] = useState(false),
     [message, notice] = useState(""),
@@ -601,7 +662,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                 Shop all
               </button>
               <p>
-                <Sparkles size={18} /> THE FESTIVE EDIT
+                <Sparkles size={18} /> THE EVENT EDIT
               </p>
               <h1>{sale.title}</h1>
               {!!sale.discount && <strong>{sale.discount}% OFF</strong>}
@@ -624,19 +685,52 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               alt="Denim and utility outerwear"
             />
             <div>
-              <p className="kicker">HANDPICKED THRIFT</p>
+              <p className="kicker">Handpicked thrift</p>
               <h1>
-                YOU ARE
+                You are
                 <br />
-                THE FIT.
+                <em>the fit.</em>
               </h1>
-              <button className="btn black" onClick={() => browse()}>
-                Shop now
+              <button className="btn" onClick={() => browse()}>
+                Shop now <ArrowUpRight size={18} />
               </button>
+              {sale && (
+                <button className="coverEvent" onClick={openEvent}>
+                  <span>Live event</span>
+                  {sale.title}
+                  {sale.discount > 0 ? " · " + sale.discount + "% off" : ""}
+                  <ArrowUpRight size={18} />
+                </button>
+              )}
             </div>
           </section>
         )}
+        {!onEvent && sale && (
+          <button className="eventSpread" onClick={openEvent}>
+            {sale.photo && <img loading="lazy" src={sale.photo} alt="" />}
+            <span>
+              <small>
+                Event collection {sale.ends > 0 && " / Ends " + ist(sale.ends)}
+              </small>
+              <b>{sale.title}</b>
+              {sale.discount > 0 && (
+                <em>{sale.discount}% off selected pieces</em>
+              )}
+            </span>
+            <strong>
+              Shop event <ArrowUpRight size={20} />
+            </strong>
+          </button>
+        )}
         <div className="catalogue" ref={idx}>
+          {archive && (
+            <div className="archiveIntro">
+              <h2>Found a new home</h2>
+              <button onClick={() => browse()}>
+                Back to available pieces <ArrowUpRight size={18} />
+              </button>
+            </div>
+          )}
           {!archive && !onEvent && (
             <div className="mobileRequest">
               <RequestBanner open={requestPiece} />
@@ -789,6 +883,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                         )
                       )}
                     </div>
+                    <Deadline p={p} now={now} />
                     <div className="name">
                       <strong>{p.name}</strong>
                       {!archive && <Cost p={p} now={now} />}
@@ -842,6 +937,29 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             </div>
           )}
         </div>
+        {!archive && !onEvent && sold.length > 0 && (
+          <section className="journal soldJournal">
+            <header>
+              <div>
+                <small>Sold archive</small>
+                <h2>Found a new home</h2>
+              </div>
+              <button onClick={() => browse("Archive")}>
+                View archive <ArrowUpRight size={17} />
+              </button>
+            </header>
+            <div className="soldStrip">
+              {sold.map((p) => (
+                <button key={p.id} onClick={() => go(p)}>
+                  <img src={p.photos[0]} alt="" loading="lazy" />
+                  <span>Sold out</span>
+                  <b>{p.name}</b>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <Customers stories={db.stories} />
       </main>
       <footer>
         <Logo />
@@ -1263,6 +1381,7 @@ function Detail({ p, now, add, inBag, saved, favourite, working }) {
             {p.included ? "Shipping included" : "Delivery shown in bag"}
           </small>
         </div>
+        <Deadline p={p} now={now} />
         {!!percent(p, now) && (
           <p className="wine">
             {percent(p, now)}% off{" "}
@@ -1368,7 +1487,12 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
                 {status(p, now) === "live" ? (
                   <Cost {...{ p, now }} />
                 ) : (
-                  <p className="wine">Unavailable · {status(p, now)}</p>
+                  <p className="wine">
+                    Unavailable ·{" "}
+                    {status(p, now) === "draft"
+                      ? "listing ended"
+                      : status(p, now)}
+                  </p>
                 )}
               </>
             )}

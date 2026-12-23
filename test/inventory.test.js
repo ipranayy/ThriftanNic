@@ -204,3 +204,60 @@ test("a seller can change department independently of category", () => {
   }
   assert.throws(() => edit("Unknown"));
 });
+test("story publication requires consent, valid media and bounded fields", () => {
+  const db = add(),
+    value = {
+      name: " A ",
+      review: " Loved it ",
+      photo: db.items[0].photos[0],
+      consent: true,
+    };
+  const create = { type: "story", value, index: -1 };
+  for (const bad of [
+    { photo: "https://example.com" },
+    { review: " " },
+    { consent: false },
+    { name: "x".repeat(51) },
+  ])
+    assert.throws(() => change(db, { ...create, value: { ...value, ...bad } }));
+  const published = change(db, create);
+  assert.deepEqual(publicView(published).stories, [
+    { name: "A", review: "Loved it", photo: value.photo },
+  ]);
+  const updated = change(published, {
+    ...create,
+    index: 0,
+    value: { ...value, name: "B" },
+  });
+  assert.equal(updated.stories[0].name, "B");
+  assert.deepEqual(
+    change(updated, { type: "story", index: 0, remove: true }).stories,
+    [],
+  );
+  assert.equal(db.stories, undefined);
+});
+test("listing deadline ends public sale and blocks stale checkout at the exact second", () => {
+  const initial = add(),
+    save = {
+      type: "save",
+      id: 1,
+      value: { ...initial.items[0], listUntil: now + 1000 },
+    };
+  assert.throws(() => change(initial, save, now + 1000));
+  const db = change(initial, save, now);
+  db.event = { active: true, ids: [1], discount: 50, title: "Special" };
+  assert.equal(quote(db, [1], now + 999).total, 29950);
+  assert.equal(status(db.items[0], now + 1000), "draft");
+  assert.equal(publicView(db, now + 1000).items.length, 0);
+  assert.equal(publicView(db, now + 1000).event, null);
+  assert.throws(() => quote(db, [1], now + 1000), { status: 409 });
+  const restored = change(db, { type: "publish", ids: [1] }, now + 2000);
+  assert.equal(status(restored.items[0], now + 2000), "live");
+  db.items[0].checkout = "pending";
+  assert.equal(status(db.items[0], now + 2000), "reserved");
+  delete db.items[0].checkout;
+  assert.equal(
+    change(db, { type: "sold", id: 1 }, now + 2000).items[0].state,
+    "sold",
+  );
+});
