@@ -261,7 +261,6 @@ summary {
 .hero > div {
   margin-left: calc(var(--pad) * 1.55);
   color: #68091b;
-  animation: rise 0.6s both;
 }
 .kicker,
 .sourceBanner small,
@@ -354,7 +353,6 @@ h1 {
   text-align: left;
   min-width: 0;
   align-self: start;
-  animation: rise 0.38s both;
 }
 .card:hover,
 .sourceBanner:hover {
@@ -2687,6 +2685,8 @@ footer .igMark {
   margin: 2vw 0 3vw;
 }
 .hero h1 em {
+  position: relative;
+  white-space: nowrap;
   color: var(--wine);
 }
 .hero .btn {
@@ -2743,7 +2743,7 @@ footer .igMark {
 }
 .eventSpread b,
 .journal h2,
-.archiveIntro h2,
+.archiveBand h2,
 .specialHero h1,
 .shopBar h2 {
   display: block;
@@ -2839,8 +2839,7 @@ footer .igMark {
   padding: clamp(36px, 5vw, 90px) var(--pad);
   border-top: var(--rule);
 }
-.journal header,
-.archiveIntro {
+.journal header {
   display: flex;
   align-items: end;
   justify-content: space-between;
@@ -2856,52 +2855,6 @@ footer .igMark {
 }
 .journal h2 {
   margin-top: 7px;
-}
-.soldJournal,
-.archiveIntro {
-  background: #f1ebdf;
-}
-.archiveIntro {
-  margin: 0 calc(-1 * var(--pad));
-  padding: 3vw var(--pad);
-  border-bottom: var(--rule);
-}
-.soldStrip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2vw;
-}
-.soldStrip button {
-  position: relative;
-  display: grid;
-  justify-content: stretch;
-  text-align: left;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.soldStrip img {
-  width: 100%;
-  aspect-ratio: 4/5;
-  object-fit: cover;
-}
-.soldStrip img {
-  filter: saturate(0.56);
-}
-.soldStrip span {
-  position: absolute;
-  left: 12px;
-  top: 13px;
-  background: var(--paper);
-  color: var(--wine);
-  font-size: 0.69rem;
-  letter-spacing: 0.11em;
-  padding: 6px 10px;
-  text-transform: uppercase;
-  font-weight: 700;
-  transform: rotate(-4deg);
-}
-.soldStrip b {
-  font-weight: 500;
 }
 .storyRow {
   display: flex;
@@ -3015,10 +2968,6 @@ footer .igMark {
   .journal header button {
     font-size: 0.84rem;
   }
-  .soldStrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 12px;
-  }
   .shopBar h2 {
     font-size: clamp(1.42rem, 6.8vw, 2.5rem);
   }
@@ -3027,9 +2976,6 @@ footer .igMark {
   }
   .card .deadline {
     font-size: 0.68rem;
-  }
-  .archiveIntro {
-    padding: 28px var(--pad);
   }
 }
 .hero > div {
@@ -3053,26 +2999,6 @@ footer .igMark {
 .igMark {
   background: transparent !important;
 }
-.soldStrip {
-  grid-template-columns: repeat(auto-fit, minmax(20%, 1fr));
-}
-@media (min-width: 721px) {
-  .soldJournal:has(.soldStrip button:only-child) {
-    display: grid;
-    grid-template-columns: 1fr 34%;
-    gap: 5vw;
-    align-items: center;
-  }
-  .soldJournal:has(.soldStrip button:only-child) header {
-    display: grid;
-    justify-items: start;
-    margin: 0;
-  }
-  .soldStrip button:only-child img {
-    aspect-ratio: 6/5;
-    object-position: 50% 30%;
-  }
-}
 @media (max-width: 950px) {
   .hero .campaign {
     object-position: 71% center;
@@ -3088,16 +3014,6 @@ footer .igMark {
   }
   .hero .btn {
     top: clamp(88px, 20vw, 145px);
-  }
-  .soldStrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .soldStrip button:only-child {
-    grid-column: 1/-1;
-  }
-  .soldStrip button:only-child img {
-    aspect-ratio: 6/5;
-    object-position: 50% 30%;
   }
 }
 
@@ -3586,8 +3502,8 @@ footer {
   .heartBtn[aria-pressed="true"] svg {
     animation: goldPulse 0.34s ease-out;
   }
-  .shopBar h2:before,
-  .shopBar h2:after {
+  .shopBar.inView h2:before,
+  .shopBar.inView h2:after {
     animation: inkRule 0.55s ease-out;
   }
   .shopBar h2:before {
@@ -3624,6 +3540,324 @@ footer {
     }
     .reviewNav button:last-child:hover svg {
       transform: translateX(2px);
+    }
+  }
+}
+
+/* Sold pieces share the shop's frames. Keep the preview to four items. */
+.soldJournal {
+  padding: 0 var(--pad) clamp(28px, 3vw, 52px);
+  text-align: center;
+}
+.archiveIntro {
+  padding-top: 20px;
+}
+.archiveIntro button {
+  margin-bottom: 18px;
+}
+.archiveBand {
+  color: var(--paper);
+  background: var(--wine);
+  border: 1px solid var(--brass);
+  border-radius: 15px;
+  outline: 1px solid #d9b778c0;
+  outline-offset: -7px;
+  text-align: center;
+  padding: clamp(18px, 1.7vw, 32px) 12px;
+  margin-bottom: clamp(16px, 1.85vw, 34px);
+}
+.archiveBand small {
+  color: #f1d69d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: clamp(0.62rem, 0.75vw, 0.8rem);
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.21em;
+}
+.archiveBand small::before,
+.archiveBand small::after {
+  content: "";
+  height: 1px;
+  width: min(12vw, 150px);
+  background: #debe7c;
+}
+.archiveBand h2 {
+  font-size: clamp(1.55rem, 4vw, 4.8rem);
+  margin-top: 6px;
+  letter-spacing: -0.04em;
+}
+.archiveBand em {
+  color: #f4d59a;
+}
+.soldStrip {
+  --spacing: clamp(14px, 1.6vw, 30px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing);
+}
+.soldStrip .soldPiece {
+  flex: 0 0 calc((100% - 3 * var(--spacing)) / 4);
+}
+.soldPiece .card {
+  padding-bottom: 4px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+}
+.soldPiece .name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: start;
+}
+.soldPiece .name svg {
+  color: var(--wine);
+  margin-top: 0.2em;
+}
+.soldPiece .photo {
+  width: 100%;
+}
+.soldSeal {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  bottom: 4%;
+  left: 5%;
+  width: clamp(46px, 25cqw, 80px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--wine);
+  color: var(--paper);
+  border: 1px solid #e6ca88;
+  outline: 1px solid #e6ca88;
+  outline-offset: -5px;
+  font: 600 clamp(0.64rem, 5cqw, 1.02rem)/1.25 var(--serif);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  transform: rotate(-12deg);
+  box-shadow: 0 2px 6px #29190638;
+}
+.soldSeal svg {
+  width: 39%;
+  color: #f1d69d;
+}
+.archiveLink {
+  margin-top: clamp(18px, 2vw, 36px);
+  padding: 11px 22px;
+  background: var(--vellum);
+  color: var(--wine);
+  border: 1px solid var(--brass);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  gap: 15px;
+}
+@media (max-width: 900px) {
+  .soldStrip {
+    --spacing: 14px;
+  }
+  .soldStrip .soldPiece {
+    flex-basis: calc((100% - var(--spacing)) / 2);
+  }
+}
+@media (min-width: 721px) {
+  .soldJournal:has(.soldPiece:only-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 490px) minmax(230px, 280px);
+    justify-content: center;
+    align-content: center;
+    column-gap: clamp(18px, 4vw, 54px);
+    grid-template-rows: 1fr 1fr;
+  }
+  .soldJournal:has(.soldPiece:only-child) .archiveBand {
+    align-self: end;
+    margin-bottom: 0;
+  }
+  .soldJournal:has(.soldPiece:only-child) h2 {
+    font-size: clamp(1.85rem, 4.1vw, 3.2rem);
+  }
+  .soldJournal:has(.soldPiece:only-child) .archiveLink {
+    place-self: start center;
+  }
+  .soldStrip:has(.soldPiece:only-child) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .soldStrip .soldPiece:only-child {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 670px) {
+  .soldJournal {
+    padding-inline: 12px;
+  }
+  .soldStrip {
+    --spacing: 9px;
+    row-gap: 14px;
+  }
+  .soldStrip .soldPiece:only-child {
+    flex-basis: min(72%, 270px);
+  }
+  .soldPiece .name svg {
+    width: 14px;
+  }
+  .soldSeal {
+    outline-offset: -4px;
+  }
+  .archiveBand small {
+    gap: 7px;
+  }
+  .archiveBand h2 {
+    font-size: clamp(1.45rem, 7.7vw, 2.25rem);
+  }
+}
+
+/* One small flourish under the headline, drawn only on initial load. */
+.signature {
+  position: absolute;
+  left: 0;
+  bottom: -0.025em;
+  width: 106%;
+  pointer-events: none;
+  stroke: var(--brass);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero .kicker,
+  .hero h1,
+  .hero .btn,
+  .hero .coverEvent {
+    animation: rise 0.52s ease-out backwards;
+  }
+  .hero h1 {
+    animation-delay: 0.08s;
+  }
+  .hero .btn,
+  .hero .coverEvent {
+    animation-delay: 0.18s;
+  }
+  .signature path {
+    stroke-dasharray: 1;
+    animation: drawLine 0.68s 0.44s cubic-bezier(0.42, 0, 0.2, 1) backwards;
+  }
+  @keyframes drawLine {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .pieceWrap.inView,
+  .archiveBand.inView h2 {
+    animation: unfold 0.52s cubic-bezier(0.18, 0.75, 0.25, 1) var(--beat, 0s)
+      backwards;
+  }
+  .pieceWrap:nth-child(4n + 2) {
+    --beat: 0.05s;
+  }
+  .pieceWrap:nth-child(4n + 3) {
+    --beat: 0.1s;
+  }
+  .pieceWrap:nth-child(4n + 4) {
+    --beat: 0.15s;
+  }
+  .pieceWrap:focus-within {
+    animation: none;
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0.4;
+      translate: 0 14px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  .inView .soldSeal {
+    animation: stamp 0.41s calc(0.18s + var(--beat, 0s)) ease-out backwards;
+  }
+  @keyframes stamp {
+    0% {
+      opacity: 0;
+      transform: rotate(-22deg) scale(1.28);
+    }
+    60% {
+      opacity: 1;
+      transform: rotate(-10deg) scale(0.94);
+    }
+    100% {
+      transform: rotate(-12deg) scale(1);
+    }
+  }
+  .archiveBand.inView small::before,
+  .archiveBand.inView small::after {
+    animation: inkRule 0.65s ease-out;
+    transform-origin: right;
+  }
+  .archiveBand.inView small::after {
+    transform-origin: left;
+  }
+  .soldPiece .name svg,
+  .archiveLink svg,
+  .soldSeal {
+    transition: transform 0.28s ease-out;
+  }
+  .archiveLink:active,
+  .soldPiece .card:active .soldSeal {
+    scale: 0.97;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .soldPiece:hover .soldSeal {
+      transform: rotate(-3deg);
+    }
+    .soldPiece:hover .name svg,
+    .archiveLink:hover svg {
+      transform: translate(3px, -3px);
+    }
+    .hero .btn,
+    .quickBag,
+    .archiveLink {
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .quickBag,
+    .archiveLink {
+      position: relative;
+    }
+    .hero .btn::after,
+    .quickBag::after,
+    .archiveLink::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        105deg,
+        transparent 30%,
+        #ecc37752 50%,
+        transparent 70%
+      );
+      transform: translateX(-105%);
+    }
+    .hero .btn:hover::after,
+    .quickBag:hover::after,
+    .archiveLink:hover::after {
+      transition: transform 0.6s ease;
+      transform: translateX(105%);
+    }
+  }
+  @media (min-width: 721px) {
+    .hero .btn {
+      position: relative;
     }
   }
 }

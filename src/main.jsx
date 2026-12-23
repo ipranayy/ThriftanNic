@@ -60,6 +60,20 @@ const inSeller = () =>
   __DEMO__
     ? location.hash === "#seller"
     : /^\/admin\/?$/.test(location.pathname);
+function Hanger() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 44 30"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    >
+      <path d="M18 6a4 4 0 1 1 5 4v2L42 24q2 3-2 3H4q-4 0-2-3L23 12" />
+    </svg>
+  );
+}
 function Logo() {
   return (
     <a
@@ -67,15 +81,7 @@ function Logo() {
       aria-label="THRIFTANNIC home"
       className="logo"
     >
-      <svg
-        viewBox="0 0 44 30"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      >
-        <path d="M18 6a4 4 0 1 1 5 4v2L42 24q2 3-2 3H4q-4 0-2-3L23 12" />
-      </svg>
+      <Hanger />
       THRIFTANNIC
     </a>
   );
@@ -409,9 +415,46 @@ const Customers = React.memo(function Customers({ stories = [] }) {
     </section>
   );
 });
+// Each card and heading plays once. No scroll listeners or per-frame state changes.
+function useEntrance() {
+  const observer = useRef(null);
+  return React.useCallback((node) => {
+    if (
+      !node ||
+      !window.IntersectionObserver ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    observer.current ??= new IntersectionObserver((entries, watcher) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        watcher.unobserve(entry.target);
+        entry.target.classList.add("inView");
+      }
+    });
+    const watcher = observer.current;
+    watcher.observe(node);
+    return () => watcher.unobserve(node);
+  }, []);
+}
+function ArchiveTitle({ entrance }) {
+  return (
+    <div className="archiveBand" ref={entrance}>
+      <small>
+        <Gem size={14} />
+        Sold archive
+        <Gem size={14} />
+      </small>
+      <h2>
+        Found a new <em>home</em>
+      </h2>
+    </div>
+  );
+}
 function Shop({ db, now, refresh, Logo, Sheet }) {
   const { settings } = db;
   const items = db.items.filter((p) => status(p, now) !== "draft");
+  const entrance = useEntrance();
   const sold = items
     .filter((p) => p.state === "sold")
     .sort((a, b) => (b.soldAt || 0) - (a.soldAt || 0))
@@ -650,6 +693,100 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
     }
     show("bag");
   }
+  function pieceCard(p, i) {
+    const state = status(p, now);
+    const isSold = state === "sold";
+    return (
+      <div
+        key={p.id}
+        ref={entrance}
+        className={isSold ? "pieceWrap soldPiece" : "pieceWrap"}
+      >
+        <button
+          className="card"
+          onClick={() => go(p)}
+          aria-label={(isSold ? "View sold piece " : "View ") + p.name}
+        >
+          <div className="photo">
+            <img
+              loading={i < 4 && (!isSold || archive) ? "eager" : "lazy"}
+              src={p.photos[0]}
+              alt={p.name}
+            />
+            {isSold ? (
+              <span className="soldSeal">
+                <Hanger />
+                Sold
+              </span>
+            ) : state !== "live" ? (
+              <b className="stock">On hold</b>
+            ) : (
+              !!percent(p, now) && (
+                <b className="saleTag">
+                  {percent(p, now)}%<br />
+                  OFF
+                </b>
+              )
+            )}
+            {!onEvent && sale?.ids.includes(p.id) && state === "live" ? (
+              <span className="featured festivalFlag">
+                <Sparkles size={13} />
+                {sale.title}
+              </span>
+            ) : (
+              p.featured &&
+              state === "live" && (
+                <span className="featured">
+                  <Star size={13} fill="currentColor" /> Featured
+                </span>
+              )
+            )}
+          </div>
+          <div className="name">
+            <strong>{p.name}</strong>
+            {isSold && <ArrowUpRight size={18} aria-hidden="true" />}
+          </div>
+          <p>
+            {[department(p), p.size, p.fit || "One of one"]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <Deadline p={p} now={now} />
+        </button>
+        {!isSold && (
+          <div className="pieceActions">
+            <div className="priceLabel">
+              <Tag size={16} aria-hidden="true" />
+              <Cost p={p} now={now} />
+            </div>
+            {state === "live" && (
+              <button type="button" className="quickBag" onClick={() => add(p)}>
+                {bag.includes(p.id) ? "View bag" : "Add to bag"}
+              </button>
+            )}
+          </div>
+        )}
+        {!isSold && (
+          <button
+            className="heartBtn"
+            aria-label={
+              (saved.includes(p.id)
+                ? "Remove from favourites · "
+                : "Add to favourites · ") + p.name
+            }
+            aria-pressed={saved.includes(p.id)}
+            disabled={working}
+            onClick={() => favourite(p.id)}
+          >
+            <Heart
+              size={18}
+              fill={saved.includes(p.id) ? "currentColor" : "none"}
+            />
+          </button>
+        )}
+      </div>
+    );
+  }
   const nav = (
     <>
       <button
@@ -769,7 +906,20 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               <h1>
                 You are
                 <br />
-                <em>the fit.</em>
+                <em>
+                  the fit.
+                  <svg
+                    className="signature"
+                    viewBox="0 0 290 21"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      pathLength="1"
+                      d="M3 17 Q119 0 280 5 Q297 6 271 8 Q213 11 159 18"
+                    />
+                  </svg>
+                </em>
               </h1>
               <button className="btn" onClick={() => browse()}>
                 Shop now <ArrowUpRight size={18} />
@@ -805,10 +955,10 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
         <div className="catalogue" ref={idx}>
           {archive && (
             <div className="archiveIntro">
-              <h2>Found a new home</h2>
               <button onClick={() => browse()}>
-                Back to available pieces <ArrowUpRight size={18} />
+                <ArrowLeft size={17} /> Back to available pieces
               </button>
+              <ArchiveTitle entrance={entrance} />
             </div>
           )}
           {!archive && !onEvent && (
@@ -816,23 +966,23 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               <RequestBanner open={requestPiece} />
             </div>
           )}
-          <div className="shopBar">
-            <h2>
-              <Gem aria-hidden="true" size={18} />
-              <span>
-                {archive
-                  ? "Sold archive"
-                  : feature
+          {!archive && (
+            <div className="shopBar" ref={entrance}>
+              <h2>
+                <Gem aria-hidden="true" size={18} />
+                <span>
+                  {feature
                     ? "Featured picks"
                     : query
                       ? "Results"
                       : onEvent
                         ? "Event pieces"
                         : dept || category || "New arrivals"}
-              </span>
-              <Gem aria-hidden="true" size={18} />
-            </h2>
-          </div>
+                </span>
+                <Gem aria-hidden="true" size={18} />
+              </h2>
+            </div>
+          )}
           {!archive && (
             <div className="browseRow">
               <div className="typeRail">
@@ -925,92 +1075,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           <div className="products">
             {filtered.map((p, i) => (
               <React.Fragment key={p.id}>
-                <div className="pieceWrap">
-                  <button
-                    className="card"
-                    onClick={() => go(p)}
-                    aria-label={"View " + p.name}
-                  >
-                    <div className="photo">
-                      <img
-                        loading={i < 4 ? "eager" : "lazy"}
-                        src={p.photos[0]}
-                        alt={p.name}
-                      />
-                      {status(p, now) !== "live" ? (
-                        <b className="stock">
-                          {status(p, now) === "sold" ? "Sold" : "On hold"}
-                        </b>
-                      ) : (
-                        !!percent(p, now) && (
-                          <b className="saleTag">
-                            {percent(p, now)}%<br />
-                            OFF
-                          </b>
-                        )
-                      )}
-                      {!onEvent &&
-                      sale?.ids.includes(p.id) &&
-                      status(p, now) === "live" ? (
-                        <span className="featured festivalFlag">
-                          <Sparkles size={13} />
-                          {sale.title}
-                        </span>
-                      ) : (
-                        p.featured &&
-                        status(p, now) === "live" && (
-                          <span className="featured">
-                            <Star size={13} fill="currentColor" /> Featured
-                          </span>
-                        )
-                      )}
-                    </div>
-                    <div className="name">
-                      <strong>{p.name}</strong>
-                    </div>
-                    <p>
-                      {[department(p), p.size, p.fit || "One of one"]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    <Deadline p={p} now={now} />
-                  </button>
-                  {!archive && (
-                    <div className="pieceActions">
-                      <div className="priceLabel">
-                        <Tag size={16} aria-hidden="true" />
-                        <Cost p={p} now={now} />
-                      </div>
-                      {status(p, now) === "live" && (
-                        <button
-                          type="button"
-                          className="quickBag"
-                          onClick={() => add(p)}
-                        >
-                          {bag.includes(p.id) ? "View bag" : "Add to bag"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {!archive && (
-                    <button
-                      className="heartBtn"
-                      aria-label={
-                        (saved.includes(p.id)
-                          ? "Remove from favourites · "
-                          : "Add to favourites · ") + p.name
-                      }
-                      aria-pressed={saved.includes(p.id)}
-                      disabled={working}
-                      onClick={() => favourite(p.id)}
-                    >
-                      <Heart
-                        size={18}
-                        fill={saved.includes(p.id) ? "currentColor" : "none"}
-                      />
-                    </button>
-                  )}
-                </div>
+                {pieceCard(p, i)}
                 {i === 3 && !archive && !onEvent && (
                   <div className="desktopRequest">
                     <RequestBanner open={requestPiece} />
@@ -1036,25 +1101,12 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           )}
         </div>
         {!archive && !onEvent && sold.length > 0 && (
-          <section className="journal soldJournal">
-            <header>
-              <div>
-                <small>Sold archive</small>
-                <h2>Found a new home</h2>
-              </div>
-              <button onClick={() => browse("Archive")}>
-                View archive <ArrowUpRight size={17} />
-              </button>
-            </header>
-            <div className="soldStrip">
-              {sold.map((p) => (
-                <button key={p.id} onClick={() => go(p)}>
-                  <img src={p.photos[0]} alt="" loading="lazy" />
-                  <span>Sold out</span>
-                  <b>{p.name}</b>
-                </button>
-              ))}
-            </div>
+          <section className="soldJournal">
+            <ArchiveTitle entrance={entrance} />
+            <div className="soldStrip">{sold.map(pieceCard)}</div>
+            <button className="archiveLink" onClick={() => browse("Archive")}>
+              View archive <ArrowUpRight size={17} />
+            </button>
           </section>
         )}
         <Customers stories={db.stories} />
