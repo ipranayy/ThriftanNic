@@ -403,7 +403,9 @@ const Customers = React.memo(function Customers({ stories = [] }) {
             }
             onClick={() => setView(x)}
           >
-            <img loading="lazy" decoding="async" src={x.photo} alt="" />
+            <span className="storyPhoto">
+              <img loading="lazy" decoding="async" src={x.photo} alt="" />
+            </span>
             <span className="storyCopy">
               <span className="quoteText">“{x.review}”</span>
               <b>{x.name}</b>
@@ -736,10 +738,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               alt={p.name}
             />
             {isSold ? (
-              <span className="soldSeal">
-                <Hanger />
-                Sold
-              </span>
+              <span className="soldSeal">Sold out</span>
             ) : state !== "live" ? (
               <b className="stock">On hold</b>
             ) : (

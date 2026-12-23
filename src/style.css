@@ -3104,7 +3104,8 @@ footer {
   border-radius: 19px;
   padding: var(--edge);
 }
-.pieceWrap:before {
+.pieceWrap:before,
+.storySlide:before {
   content: "";
   position: absolute;
   inset: 5px;
@@ -3336,7 +3337,7 @@ footer {
   }
 }
 
-/* One compact row at every width, with a full-size view on demand. */
+/* One sliding row at every width, with a full-size view on demand. */
 .journal.customers {
   padding-block: clamp(24px, 3vw, 44px);
   border-top: 1px solid #b79a6180;
@@ -3362,7 +3363,8 @@ footer {
   border: 1px solid var(--brass);
 }
 .stories {
-  --gap: 18px;
+  --gap: clamp(14px, 1.6vw, 30px);
+  --visible: 4;
   position: relative;
   display: flex;
   gap: var(--gap);
@@ -3375,50 +3377,84 @@ footer {
 .stories::-webkit-scrollbar {
   display: none;
 }
+
+.stories {
+  justify-content: safe center;
+}
 .storySlide {
-  display: flex;
-  justify-content: flex-start;
-  text-align: left;
-  gap: 15px;
-  flex: 0 0 calc((100% - 2 * var(--gap)) / 3);
-  min-width: 0;
-  padding: 11px;
-  scroll-snap-align: start;
-  border-radius: 12px;
-  border: 1px solid #b79a618c;
-  background: var(--vellum);
-}
-.storySlide:focus-visible {
-  outline-offset: -3px;
-}
-.storySlide img {
-  height: 140px;
-  width: 32%;
-  max-width: 115px;
-  object-fit: cover;
-  object-position: center 28%;
-  border-radius: 6px;
-  flex: none;
-}
-.storyCopy {
+  position: relative;
+  flex: 0 0 calc((100% + var(--gap)) / var(--visible) - var(--gap));
   display: flex;
   flex-direction: column;
-  align-items: start;
-  gap: 8px;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
   min-width: 0;
+  padding: clamp(14px, 1.2vw, 22px);
+  border-radius: 19px;
+  border: 1px solid var(--filigree);
+  background: var(--vellum);
+  scroll-snap-align: start;
+  gap: 14px;
+}
+.storySlide:focus-visible {
+  outline-offset: -4px;
+}
+.storySlide:not(:disabled):hover {
+  opacity: 1;
+}
+.storyPhoto {
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  height: clamp(205px, 17vw, 286px);
+  background: #e8e0d2;
+}
+.storyPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 32%;
+}
+.storyCopy {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 12px 8px;
+  padding: 0 2px 3px;
   overflow-wrap: anywhere;
 }
 .quoteText {
-  font: italic 1.07rem/1.23 var(--serif);
+  grid-column: 1/-1;
+  align-self: start;
+  font: italic clamp(1.09rem, 1.33vw, 1.35rem)/1.25 var(--serif);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.storyCopy b {
-  font-size: 0.79rem;
-  max-width: 100%;
+.storyCopy b,
+.storyOpen {
+  padding-top: 10px;
+  position: relative;
+  font-size: 0.82rem;
+  line-height: 1.4;
   white-space: nowrap;
+  font-weight: 600;
+}
+.storyCopy {
+  position: relative;
+}
+.storyCopy::before {
+  content: "";
+  position: absolute;
+  inset: auto 2px calc(1.4 * 0.82rem + 12px);
+  height: 1px;
+  background: #b79a6199;
+}
+.storyCopy b {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3427,8 +3463,14 @@ footer {
   align-items: center;
   gap: 4px;
   color: var(--wine);
-  font-size: 0.75rem;
-  font-weight: 600;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .storyPhoto img {
+    transition: transform 0.48s ease;
+  }
+  .storySlide:hover img {
+    transform: scale(1.035);
+  }
 }
 .fullStory {
   overflow-wrap: anywhere;
@@ -3448,28 +3490,22 @@ footer {
 .fullStory b {
   color: var(--wine);
 }
-@media (min-width: 1101px) {
-  .storySlide:has(+ .storySlide:last-child):first-child,
-  .storySlide:first-child:nth-last-child(2) + .storySlide {
-    flex-basis: calc((100% - var(--gap)) / 2);
-  }
-}
 @media (max-width: 1100px) {
-  .storySlide {
-    flex-basis: calc((100% - var(--gap)) / 2);
+  .stories {
+    --visible: 3;
   }
 }
-.storySlide:only-child {
-  flex-basis: 100%;
-  max-width: 740px;
-}
-@media (max-width: 740px) {
-  .storySlide {
-    flex-basis: 100%;
-    gap: 13px;
+@media (max-width: 800px) {
+  .stories {
+    --visible: 2;
   }
-  .storySlide img {
-    height: 124px;
+}
+@media (max-width: 540px) {
+  .stories {
+    --visible: 1;
+  }
+  .storyPhoto {
+    height: clamp(195px, 59vw, 255px);
   }
   .reviewNav {
     gap: 6px;
@@ -3480,9 +3516,6 @@ footer {
   }
   .customers small {
     font-size: 0.64rem;
-  }
-  .quoteText {
-    font-size: 1rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -3623,31 +3656,31 @@ footer {
 .soldPiece .photo {
   width: 100%;
 }
+
+.soldPiece .photo img {
+  filter: grayscale(62%) contrast(0.93);
+  opacity: 0.89;
+}
 .soldSeal {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  bottom: 4%;
-  left: 5%;
-  width: clamp(46px, 25cqw, 80px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--wine);
-  color: var(--paper);
-  border: 1px solid #e6ca88;
-  outline: 1px solid #e6ca88;
-  outline-offset: -5px;
-  font: 600 clamp(0.64rem, 5cqw, 1.02rem)/1.25 var(--serif);
-  letter-spacing: 0.055em;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  transform: rotate(-14deg);
+  width: 84%;
+  padding: 3cqw 0;
+  background: rgb(250 243 224 / 82%);
+  color: #761129;
+  border: clamp(2px, 1.2cqw, 5px) solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: clamp(-8px, -2.55cqw, -4px);
+  border-radius: 2cqw;
+  font: 400 13.8cqw/1.1 var(--tall);
+  text-align: center;
   text-transform: uppercase;
-  transform: rotate(-12deg);
-  box-shadow: 0 2px 6px #29190638;
-}
-.soldSeal svg {
-  width: 39%;
-  color: #f1d69d;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px #f9ebcf9e;
+  pointer-events: none;
 }
 .archiveLink {
   margin-top: clamp(18px, 2vw, 36px);
@@ -3709,9 +3742,7 @@ footer {
   .soldPiece .name svg {
     width: 14px;
   }
-  .soldSeal {
-    outline-offset: -4px;
-  }
+
   .archiveBand small {
     gap: 7px;
   }
@@ -3794,7 +3825,7 @@ footer {
       transform: rotate(-10deg) scale(0.94);
     }
     100% {
-      transform: rotate(-12deg) scale(1);
+      transform: rotate(-14deg) scale(1);
     }
   }
   .archiveBand.inView small::before,
@@ -3816,7 +3847,7 @@ footer {
   }
   @media (hover: hover) and (pointer: fine) {
     .soldPiece:hover .soldSeal {
-      transform: rotate(-3deg);
+      transform: rotate(-10deg);
     }
     .soldPiece:hover .name svg,
     .archiveLink:hover svg {
