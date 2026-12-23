@@ -2,7 +2,9 @@ import { Problem, requireThat } from "../src/store.js";
 import { delivery } from "../src/checkout.js";
 import { advance, details, mergeWishes, toggle } from "../src/requests.js";
 const active = "state IN ('pending','paid','shipped')";
-const query = `SELECT r.*, (SELECT state FROM orders WHERE request_id=r.id AND ${active}) as payment FROM requests r`;
+const orderStage =
+  "CASE WHEN mode='upi' AND state='pending' AND link LIKE 'utr:%' THEN 'review' ELSE state END";
+const query = `SELECT r.*, (SELECT ${orderStage} FROM orders WHERE request_id=r.id AND ${active}) as payment FROM requests r`;
 const decode = (r) => ({
   id: r.id,
   created: r.created,
@@ -197,7 +199,7 @@ export async function account(env, buyer, action) {
   } else if (action) await requests(env, buyer, action);
   const history = (
     await env.DB.prepare(
-      "SELECT ref,created,state,total,lines,tracking,mode FROM orders WHERE buyer=? AND state IN ('pending','paid','shipped') ORDER BY created DESC LIMIT 100",
+      `SELECT ref,created,${orderStage} AS state,total,lines,tracking,mode FROM orders WHERE buyer=? AND (state IN ('pending','paid','shipped') OR (mode='upi' AND state='cancelled')) ORDER BY created DESC LIMIT 100`,
     )
       .bind(buyer)
       .all()

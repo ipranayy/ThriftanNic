@@ -11,6 +11,9 @@ import { load } from "./catalog.js";
 export { load };
 import {
   paymentMode,
+  upiPayee,
+  submitUPI,
+  reviewCount,
   start,
   receipt,
   orders,
@@ -180,6 +183,8 @@ async function route(req, env, ctx) {
       const v = await sellerImage(req, env, path.split("/").pop());
       return post ? json(v) : v;
     }
+    if (path === "/admin/api/reviews" && !post)
+      return json(await reviewCount(env));
     if (path === "/admin/api/orders")
       return json(await orders(env, post ? await read(req) : null));
     if (path === "/admin/api/upload" && post) return upload(req, env);
@@ -200,12 +205,13 @@ async function route(req, env, ctx) {
         google: ready(env, url),
         emailEnabled: !!(env.RESEND_API_KEY && env.ORDER_FROM),
         paymentMode: url.origin === env.SHOP_ORIGIN ? paymentMode(env) : null,
+        upi: !!upiPayee(db.settings, env, url.origin),
       },
       version,
       now: Date.now(),
     });
   }
-  if (post && ["/api/checkout", "/api/receipt"].includes(path)) {
+  if (post && ["/api/checkout", "/api/receipt", "/api/upi"].includes(path)) {
     const client = req.headers.get("CF-Connecting-IP") || "local";
     if (
       env.CHECKOUT_LIMIT &&
@@ -213,6 +219,8 @@ async function route(req, env, ctx) {
     )
       throw new Problem("Please wait one minute and try again.", 429);
     const input = await read(req);
+    if (path === "/api/upi")
+      return json(await submitUPI(env, input, url.origin));
     return json(
       path === "/api/checkout"
         ? await start(env, input, url.origin, await identity(env, req))
