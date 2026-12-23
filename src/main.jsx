@@ -273,6 +273,19 @@ function Ribbon({ list, now, settings, onPick, sale, openEvent }) {
     </div>
   );
 }
+// Inventory IDs are permanent, even when a piece is moved to the sold archive.
+function dropLabel(id) {
+  return "Drop " + String(id).padStart(3, "0");
+}
+function DropMark({ id }) {
+  return (
+    <span className="dropMark">
+      <Gem aria-hidden="true" size={14} />
+      {dropLabel(id)}
+      <Gem aria-hidden="true" size={14} />
+    </span>
+  );
+}
 function Cost({ p, now }) {
   return (
     <span className={"cost " + (percent(p, now) ? "sale" : "")}>
@@ -654,6 +667,8 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
         .flatMap((p) => p.size.split(/[–\-/]/).map((s) => s.trim())),
     ),
   ];
+  const term = query.toLowerCase().trim();
+  const dropQuery = /^drop\s*#?\s*(\d+)$/.exec(term);
   const filtered = items.filter((p) => {
     const s = status(p, now);
     return (
@@ -669,10 +684,12 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           .map((x) => x.trim())
           .includes(size)) &&
       (!available || s === "live") &&
-      [p.name, p.size, p.category, department(p), p.fit, code(p.id)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase().trim())
+      (dropQuery
+        ? p.id === Number(dropQuery[1])
+        : [p.name, p.size, p.category, department(p), p.fit, code(p.id)]
+            .join(" ")
+            .toLowerCase()
+            .includes(term))
     );
   });
   filtered.sort((a, b) =>
@@ -705,7 +722,12 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
         <button
           className="card"
           onClick={() => go(p)}
-          aria-label={(isSold ? "View sold piece " : "View ") + p.name}
+          aria-label={
+            (isSold ? "View sold piece " : "View ") +
+            p.name +
+            ", " +
+            dropLabel(p.id)
+          }
         >
           <div className="photo">
             <img
@@ -766,6 +788,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             )}
           </div>
         )}
+        <DropMark id={p.id} />
         {!isSold && (
           <button
             className="heartBtn"
@@ -1219,7 +1242,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                           <span>
                             <b>{p.name}</b>
                             <small>
-                              {department(p)} · {p.size}
+                              {dropLabel(p.id)} · {department(p)} · {p.size}
                             </small>
                             {status(p, now) === "live" ? (
                               <Cost p={p} now={now} />
@@ -1386,7 +1409,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             >
               <input
                 name="q"
-                placeholder="Try bomber, denim or T014"
+                placeholder="Try bomber, denim or Drop 007"
                 aria-label="Search terms"
                 autoFocus
                 defaultValue={query}
@@ -1505,6 +1528,7 @@ function Detail({ p, now, add, inBag, saved, favourite, working }) {
         </button>
       </div>
       <div className="detailInfo">
+        <DropMark id={p.id} />
         <div className="tag">
           <b>1 OF 1</b>
           {code(p.id)}
@@ -1632,7 +1656,7 @@ function Bag({ signedIn, bag, db, now, update, browse, refresh, checkout }) {
             {p && (
               <>
                 <small>
-                  {code(p.id)} · {p.size} · {p.fit}
+                  {[dropLabel(p.id), p.size, p.fit].filter(Boolean).join(" · ")}
                 </small>
                 {status(p, now) === "live" ? (
                   <Cost {...{ p, now }} />

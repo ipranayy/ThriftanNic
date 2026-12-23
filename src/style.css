@@ -767,7 +767,6 @@ input[type="checkbox"] {
   overflow-wrap: anywhere;
 }
 .detailInfo h2 {
-  padding-right: 84px;
   font-size: 2.65rem;
 }
 .tag {
@@ -3859,5 +3858,70 @@ footer {
     .hero .btn {
       position: relative;
     }
+  }
+}
+
+/* Permanent inventory number, shared by the shop and the sold archive. */
+.dropMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--wine);
+  font: 500 1.24rem/1.2 var(--serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dropMark::before,
+.dropMark::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--filigree);
+}
+.dropMark svg {
+  color: var(--brass);
+}
+.pieceWrap .dropMark {
+  margin-top: clamp(10px, 5cqw, 18px);
+  font-size: clamp(0.94rem, 6.8cqw, 1.3rem);
+  gap: clamp(4px, 3.25cqw, 12px);
+}
+.pieceWrap .dropMark svg {
+  width: clamp(10px, 5.2cqw, 15px);
+  height: auto;
+}
+@container (max-width: 140px) {
+  .pieceWrap .dropMark {
+    font-size: 0.86rem;
+    gap: 4px;
+  }
+}
+.detailInfo .dropMark {
+  margin-right: 108px;
+  font-size: 1.35rem;
+  gap: 8px;
+  min-height: 30px;
+}
+.detailInfo .eventSelect {
+  align-items: flex-start;
+  margin-right: 108px;
+}
+.detailInfo .eventSelect button {
+  min-width: 32px;
+  min-height: 44px;
+}
+@media (max-width: 780px) {
+  .detailInfo .tag {
+    scale: 0.87;
+  }
+  .detailInfo .dropMark {
+    margin-right: 98px;
+    font-size: 1.15rem;
+    gap: 6px;
+  }
+  .detailInfo .eventSelect {
+    margin-right: 0;
+    margin-top: 14px;
   }
 }
