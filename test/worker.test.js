@@ -571,3 +571,240 @@ test("importing guest favourites keeps prior saves without duplicates and isolat
   await assert.rejects(merge([-1]));
   assert.deepEqual((await account(env, "b")).wishlist, []);
 });
+
+import { reviewCount, reconcile, submitUPI } from "../server/payments.js";
+const payeeSettings = {
+  upiEnabled: true,
+  upiName: "Sample Owner",
+  upiPrimary: "sample@bank",
+  upiBackup: "backup@other",
+  fee: 7900,
+};
+async function upiShop(t) {
+  const env = { ...environment(t), SHOP_ORIGIN: origin };
+  await commit(env, action, 0);
+  await commit(env, action, 1);
+  await commit(env, { type: "settings", value: payeeSettings }, 2);
+  const { db } = await load(env.DB);
+  const bag = (ids = [1]) => ({
+    method: "upi",
+    ids,
+    ...summary(db, ids),
+    delivery: example,
+  });
+  return { env, bag };
+}
+const claim = (ref, utr = "612312345678") => ({ ref, utr, channel: "primary" });
+test("UPI only on configured origin, payees stay out of catalogue, totals checked, claims cannot approve", async (t) => {
+  const { env, bag } = await upiShop(t);
+  const pub = await (
+    await worker.fetch(new Request(origin + "/api/shop"), env)
+  ).json();
+  assert.equal(pub.db.upi, true);
+  assert.doesNotMatch(JSON.stringify(pub), /sample@bank|backup@other/);
+  await assert.rejects(start(env, bag(), "https://other.example"), {
+    status: 503,
+  });
+  await assert.rejects(start(env, { ...bag(), total: 1 }, origin), {
+    status: 409,
+  });
+  await assert.rejects(start(env, { ...bag(), method: "razorpay" }, origin), {
+    status: 503,
+  });
+  const checkout = await (
+    await worker.fetch(post("/api/checkout", bag([1, 2])), env)
+  ).json();
+  const { ref } = checkout;
+  assert.equal(checkout.total, 127700);
+  assert.equal(checkout.payee.primary, "sample@bank");
+  assert.ok(
+    checkout.expires - checkout.now <= 900000 &&
+      checkout.expires - checkout.now > 895000,
+  );
+  assert.equal(
+    (
+      await worker.fetch(
+        post("/admin/api/orders", { type: "approve", ...claim(ref) }),
+        env,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await worker.fetch(new Request(origin + "/admin/api/reviews"), env))
+      .status,
+    403,
+  );
+  await assert.rejects(orders(env, { type: "approve", ...claim(ref) }), {
+    status: 409,
+  });
+  await assert.rejects(submitUPI(env, claim(ref, "12345"), origin), {
+    status: 400,
+  });
+  await assert.rejects(
+    submitUPI(env, { ...claim(ref), channel: "other" }, origin),
+    { status: 400 },
+  );
+  const result = await (
+    await worker.fetch(
+      post("/api/upi", {
+        ...claim(ref),
+        type: "approve",
+        state: "paid",
+        total: 1,
+      }),
+      env,
+    )
+  ).json();
+  assert.equal(result.state, "review");
+  assert.equal(result.total, 127700);
+  assert.equal((await submitUPI(env, claim(ref), origin)).state, "review");
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /Sample|612312345678|delivery|payee/,
+  );
+  assert.equal((await reviewCount(env)).count, 1);
+  assert.equal((await orders(env)).sales.count, 0);
+  await assert.rejects(orders(env, { type: "ship", ref }), { status: 409 });
+  await assert.rejects(commit(env, { type: "sold", id: 1 }, 4));
+  env.DB.prepare("UPDATE orders SET expires=0").run();
+  await reconcile(env);
+  assert.equal((await receipt(env, ref)).state, "review");
+  await assert.rejects(start(env, bag(), origin), { status: 409 });
+  const latest = await orders(env, { type: "approve", ...claim(ref) });
+  assert.equal(latest.sales.gross, 127700);
+  assert.equal(latest.orders[0].state, "paid");
+  assert.deepEqual(
+    (await load(env.DB)).db.items.map((i) => i.state),
+    ["sold", "sold"],
+  );
+  assert.equal((await reviewCount(env)).count, 0);
+  await assert.rejects(orders(env, { type: "reject", ...claim(ref) }), {
+    status: 409,
+  });
+  assert.equal(
+    (await orders(env, { type: "ship", ref, tracking: "Parcel" })).orders[0]
+      .state,
+    "shipped",
+  );
+});
+test("only one concurrent order per piece, unpaid holds expire without Razorpay and discard addresses", async (t) => {
+  const { env, bag } = await upiShop(t);
+  const results = await Promise.allSettled([
+    start(env, bag(), origin),
+    start(env, bag(), origin),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const { ref } = results.find((r) => r.value).value;
+  env.DB.prepare("UPDATE orders SET expires=0").run();
+  await assert.rejects(submitUPI(env, claim(ref), origin), { status: 409 });
+  await reconcile(env);
+  assert.equal((await receipt(env, ref)).state, "expired");
+  const closed = (await orders(env)).orders[0];
+  assert.equal(closed.state, "expired");
+  assert.equal(closed.delivery, null);
+  assert.equal(
+    env.DB.prepare("SELECT delivery FROM orders").first().delivery,
+    null,
+  );
+  assert.equal((await start(env, bag(), origin)).state, "pending");
+});
+test("same UTR cannot be used twice, including after shipment, rejection releases only the relevant item", async (t) => {
+  const { env, bag } = await upiShop(t);
+  const a = await start(env, bag(), origin),
+    b = await start(env, bag([2]), origin);
+  const result = await Promise.allSettled(
+    [a, b].map(({ ref }) => submitUPI(env, claim(ref), origin)),
+  );
+  const i = result.findIndex((r) => r.status === "fulfilled");
+  assert.equal(result[1 - i].reason.status, 409);
+  const x = claim([a, b][i].ref),
+    y = { ...claim([a, b][1 - i].ref, "612312345679"), channel: "backup" };
+  await orders(env, { ...x, type: "approve" });
+  await orders(env, { ...x, type: "ship" });
+  await assert.rejects(submitUPI(env, claim(y.ref), origin), { status: 409 });
+  await submitUPI(env, y, origin);
+  const admin = await orders(env);
+  assert.equal(admin.orders[0].delivery.upi.channel, "backup");
+  assert.equal(admin.orders[0].utr, y.utr);
+  await assert.rejects(orders(env, { ...y, type: "reject", utr: x.utr }), {
+    status: 409,
+  });
+  await orders(env, { ...y, type: "reject" });
+  assert.equal((await receipt(env, y.ref)).state, "cancelled");
+  assert.equal((await start(env, bag([2 - i]), origin)).state, "pending");
+  assert.equal((await receipt(env, x.ref)).state, "shipped");
+});
+test("UPI settings cannot redirect an existing checkout, signed-in history and optional email follow approval", async (t) => {
+  const { env, bag } = await upiShop(t);
+  register(env);
+  env.RESEND_API_KEY = "dummy";
+  env.ORDER_FROM = "shop@example.com";
+  let sent = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    sent++;
+    return new Response("");
+  });
+  const { ref } = await start(
+    env,
+    { ...bag(), email: "buyer@example.com" },
+    origin,
+    "a",
+  );
+  await commit(
+    env,
+    {
+      type: "settings",
+      value: {
+        ...payeeSettings,
+        upiPrimary: "different@bank",
+        upiEnabled: false,
+      },
+    },
+    4,
+  );
+  await assert.rejects(start(env, bag([2]), origin), { status: 409 });
+  assert.equal(
+    (await receipt(env, ref)).payee.primary,
+    payeeSettings.upiPrimary,
+  );
+  await submitUPI(env, claim(ref), origin);
+  assert.equal((await account(env, "a")).orders[0].state, "review");
+  await confirmations(env);
+  assert.equal(sent, 0);
+  await orders(env, { type: "approve", ...claim(ref) });
+  await confirmations(env);
+  await confirmations(env);
+  assert.equal(sent, 1);
+  assert.equal((await account(env, "a")).orders[0].state, "paid");
+});
+test("custom UPI offers reserve independently and cannot sell twice", async (t) => {
+  const { env } = await upiShop(t);
+  register(env);
+  const r = (
+    await account(env, "a", { ...requestData, photos: [await uploadTest(env)] })
+  ).requests[0];
+  const id = r.id;
+  await requests(
+    env,
+    null,
+    { ...proposal, id, photos: [await uploadTest(env, "seller")] },
+    true,
+  );
+  const accepted = (await account(env, "a", { id, stage: "accepted" }))
+    .requests[0];
+  const offer = {
+    method: "upi",
+    ids: [id],
+    requestId: id,
+    ...summary(offerCatalog(accepted), [id]),
+    delivery: example,
+  };
+  const { ref } = await start(env, offer, origin, "a");
+  await submitUPI(env, claim(ref), origin);
+  assert.equal((await account(env, "a")).requests[0].stage, "review");
+  await assert.rejects(start(env, offer, origin, "a"));
+  await orders(env, { type: "approve", ...claim(ref) });
+  assert.equal((await account(env, "a")).requests[0].stage, "paid");
+  assert.equal((await load(env.DB)).db.items[0].state, "live");
+});
