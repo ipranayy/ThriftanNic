@@ -30,6 +30,8 @@ import {
   Gem,
   Shirt,
   Store,
+  Mail,
+  Phone,
   Pause,
   Play,
   Trash2,
@@ -52,6 +54,7 @@ import {
   departments,
   liveEvent,
   offerEnd,
+  shopContact,
 } from "./store";
 import { Support, Recent, recentOrders } from "./upi";
 import { Delivery, Confirmation, initialReference } from "./payment";
@@ -690,6 +693,86 @@ function SizeGuide({ piece }) {
   );
 }
 
+const instagram = "https://www.instagram.com/thriftannic/";
+function SocialIcon({ network }) {
+  const glyph = {
+    instagram: (
+      <g fill="none" stroke="currentColor">
+        <rect x="3" y="3" width="18" height="18" rx="5" />
+        <circle cx="12" cy="12" r="4.25" />
+        <circle cx="17.4" cy="6.7" r="1.15" fill="currentColor" stroke="none" />
+      </g>
+    ),
+    facebook: (
+      <path d="M14.4 22v-9h3.1l.5-3.5h-3.6V7.3c0-1 .3-1.8 1.8-1.8h2V2.3c-.4-.1-1.5-.3-3-.3-3.2 0-5.1 1.9-5.1 5.3v2.2H7V13h3.1v9Z" />
+    ),
+    whatsapp: (
+      <>
+        <path
+          fill="none"
+          stroke="currentColor"
+          d="M4.1 16.8A9.1 9.1 0 1 1 7.5 20L2.8 21.3Z"
+        />
+        <path d="M8 7.4Q9 6.7 9.6 7.4L10.8 10 9.7 11.4Q10.7 13.4 13.2 14.5L14.5 13.1 17.2 14.5Q17.4 17.5 14 17Q8 15.3 7 10 6.9 8.4 8 7.4Z" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      aria-hidden="true"
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+    >
+      {glyph[network]}
+    </svg>
+  );
+}
+function ContactLinks({ settings }) {
+  const phone = settings.contactPhone || shopContact.contactPhone;
+  const email = settings.contactEmail || shopContact.contactEmail;
+  return (
+    <div className="shopContacts">
+      <a href={"mailto:" + email}>
+        <Mail size={17} aria-hidden="true" />
+        {email}
+      </a>
+      <a href={"tel:+" + phone}>
+        <Phone size={17} aria-hidden="true" />+
+        {phone.replace(/^91(\d{5})(\d{5})$/, "91 $1 $2")}
+      </a>
+      <a
+        href={"https://wa.me/" + phone}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <SocialIcon network="whatsapp" /> Chat on WhatsApp
+      </a>
+    </div>
+  );
+}
+
+const policyTitles = {
+  shipping: "Shipping & delivery",
+  returns: "Returns & cancellations",
+  terms: "Terms of service",
+  privacy: "Privacy policy",
+};
+function StorePolicy({ name, settings }) {
+  const defaults = {
+    shipping:
+      "Delivery is available across India. Check your bag for shipping charges. If you need a delivery quote or an estimated arrival date, contact us with your PIN code and the Drop number.",
+    returns:
+      "Check the piece’s measurements and condition before ordering. For a return or cancellation, contact us with your order number and the reason. If the item arrived damaged, include a photo so we can review it.",
+    privacy:
+      "We use order details for payments and delivery. The shop keeps saved addresses until you remove them. Request photos are shared with the seller for sourcing. Use the store’s contact details to ask about removal.",
+    terms:
+      "Each piece is one of a kind. Please check the photos, measurements and condition before placing an order. Adding an item to your bag doesn’t reserve it.\n\nReview your delivery details and total before paying. For direct UPI orders, the seller checks the payment before confirming the order. If you’ve paid and are waiting for confirmation, contact us before paying again.",
+  };
+  return <p className="policyCopy">{settings[name] || defaults[name]}</p>;
+}
+
 function Shop({ db, now, refresh, Logo, Sheet }) {
   const { settings } = db;
   const items = db.items.filter((p) => status(p, now) !== "draft");
@@ -711,6 +794,8 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
   };
   const sale = liveEvent(db, now);
   const [dept, chooseDept] = useState("");
+  const matchesDepartment = (p) =>
+    !dept || department(p) === dept || department(p) === "Unisex";
   const [eventPage, setEventPage] = useState(location.hash === "#event");
   const onEvent = !!(eventPage && sale);
   const [localFavs, setLocalFavs] = useState(() => {
@@ -841,12 +926,23 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
   const mobile = useMobileGrid();
   const [requestedPage, setPage] = useState(1);
   const [guideOpen, setGuideOpen] = useState(false);
+  // Move once, after React has replaced the grid and removed any open filter sheet.
+  const [jump, jumpToGrid] = React.useReducer((n) => n + 1, 0);
+  React.useLayoutEffect(() => {
+    if (!jump) return;
+    idx.current?.focus({ preventScroll: true });
+    idx.current?.scrollIntoView({
+      block: "start",
+      behavior:
+        matchMedia(phoneLayout).matches ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+    });
+  }, [jump]);
   function turnPage(n) {
     setPage(n);
-    requestAnimationFrame(() => {
-      idx.current?.focus({ preventScroll: true });
-      idx.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    });
+    jumpToGrid();
   }
   function browse(c = "", star = false, audience = "", event = false) {
     setPage(1);
@@ -869,13 +965,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
       window.scrollTo(0, 0);
       return;
     }
-    requestAnimationFrame(() =>
-      idx.current?.scrollIntoView({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      }),
-    );
+    jumpToGrid();
   }
   function openEvent() {
     browse("", false, "", true);
@@ -917,7 +1007,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
       (archive
         ? s === "sold"
         : s !== "sold" && (!category || p.category === category)) &&
-      (!dept || department(p) === dept) &&
+      matchesDepartment(p) &&
       (!onEvent || sale.ids.includes(p.id)) &&
       (!feature || (p.featured && s === "live")) &&
       (!size ||
@@ -968,7 +1058,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
     return (
       <div
         key={p.id}
-        ref={entrance}
+        ref={mobile ? null : entrance}
         className={isSold ? "pieceWrap soldPiece" : "pieceWrap"}
       >
         <button
@@ -1278,7 +1368,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                   (p) =>
                     p.featured &&
                     status(p, now) === "live" &&
-                    (!dept || dept === department(p)) &&
+                    matchesDepartment(p) &&
                     (!onEvent || sale.ids.includes(p.id)),
                 ) && (
                   <button
@@ -1299,7 +1389,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                       (p) =>
                         p.state === "live" &&
                         p.category === c &&
-                        (!dept || dept === department(p)) &&
+                        matchesDepartment(p) &&
                         (!onEvent || sale.ids.includes(p.id)),
                     ),
                   )
@@ -1399,44 +1489,86 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
         )}
         <Customers stories={db.stories} />
       </main>
-      <footer>
-        <Logo />
-        <button onClick={favourites}>
-          <Heart size={17} /> Favourites
-        </button>
-        <button onClick={() => browse("Archive")}>Sold archive</button>
-        {!__DEMO__ && <Support phone={settings.phone} />}
-        {!__DEMO__ && recentOrders().length > 0 && (
-          <button onClick={() => show("bag")}>Track order</button>
-        )}
-        <button onClick={() => show("help")}>Shipping & returns</button>
-        <a
-          href="https://www.instagram.com/thriftannic/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <svg
-            className="igMark"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-          >
-            <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5.1" />
-            <circle cx="12" cy="12" r="4.35" />
-            <circle
-              cx="17.45"
-              cy="6.8"
-              r="1.22"
-              stroke="none"
-              fill="currentColor"
-            />
-          </svg>{" "}
-          Instagram
-        </a>
-        <a href={sellerLink}>
-          <Store size={17} /> Seller dashboard
-        </a>
+      <footer className="shopFooter">
+        <div className="footerColumns">
+          <div className="footerBrand">
+            <Logo />
+            <p>You are the fit.</p>
+            <div className="shopSocials">
+              <a
+                href={instagram}
+                aria-label="Instagram"
+                title="Instagram"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <SocialIcon network="instagram" />
+              </a>
+              {settings.facebook ? (
+                <a
+                  href={settings.facebook}
+                  aria-label="Facebook"
+                  title="Facebook"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <SocialIcon network="facebook" />
+                </a>
+              ) : (
+                <span role="img" aria-label="Facebook" className="facebookMark">
+                  <SocialIcon network="facebook" />
+                </span>
+              )}
+              <a
+                href={
+                  "https://wa.me/" +
+                  (settings.contactPhone || shopContact.contactPhone)
+                }
+                aria-label="WhatsApp"
+                title="WhatsApp"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <SocialIcon network="whatsapp" />
+              </a>
+            </div>
+          </div>
+          <nav aria-label="Shop">
+            <h3>Shop</h3>
+            <button onClick={() => browse()}>Shop all</button>
+            <button onClick={favourites}>Favourites</button>
+            <button onClick={() => browse("Archive")}>Sold archive</button>
+            <button onClick={requestPiece}>Request a piece</button>
+          </nav>
+          <nav aria-label="Customer care">
+            <h3>Customer care</h3>
+            <button onClick={() => setGuideOpen(true)}>Size guide</button>
+            <button onClick={() => show("shipping")}>
+              {policyTitles.shipping}
+            </button>
+            <button onClick={() => show("returns")}>
+              {policyTitles.returns}
+            </button>
+            <button onClick={() => show("help")}>How to order</button>
+            {!__DEMO__ && recentOrders().length > 0 && (
+              <button onClick={() => show("bag")}>Track order</button>
+            )}
+          </nav>
+          <div className="footerContact">
+            <h3>Get in touch</h3>
+            <ContactLinks settings={settings} />
+          </div>
+        </div>
+        <div className="footerBase">
+          <small>© {new Date().getFullYear()} THRIFTANNIC</small>
+          <button onClick={() => show("terms")}>{policyTitles.terms}</button>
+          <button onClick={() => show("privacy")}>
+            {policyTitles.privacy}
+          </button>
+          <a href={sellerLink}>
+            <Store size={15} aria-hidden="true" /> Seller dashboard
+          </a>
+        </div>
       </footer>
       {panel && (
         <Sheet
@@ -1444,6 +1576,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           title={
             {
               ...panels,
+              ...policyTitles,
               delivery: account ? "Delivery" : "Guest checkout",
               confirmation: "Order status",
               menu: "Menu",
@@ -1577,6 +1710,13 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               <a href={sellerLink}>Seller dashboard</a>
             </div>
           )}
+          {Object.hasOwn(policyTitles, panel) && (
+            <section className="stack storePolicy">
+              <StorePolicy name={panel} settings={settings} />
+              <h3>Get in touch</h3>
+              <ContactLinks settings={settings} />
+            </section>
+          )}
           {panel === "help" && (
             <div className="stack">
               <h3>How to order</h3>
@@ -1593,23 +1733,12 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                 </p>
               )}
               {!__DEMO__ && <Support phone={settings.phone} />}
-              <h3>Privacy</h3>
-              <p>
-                We use order details for payments and delivery. The shop keeps
-                saved addresses until you remove them. Request photos are shared
-                with the seller for sourcing. Use the store’s contact details to
-                ask about removal.
-              </p>
-              <h3>Shipping</h3>
-              <p>
-                {settings.shipping ||
-                  "Shipping is included where shown. Check your bag for delivery fees or ask the seller for a quote."}
-              </p>
-              <h3>Returns & cancellations</h3>
-              <p>
-                {settings.returns ||
-                  "Please confirm the return policy with the seller before payment."}
-              </p>
+              {["shipping", "returns", "privacy"].map((name) => (
+                <React.Fragment key={name}>
+                  <h3>{policyTitles[name]}</h3>
+                  <StorePolicy name={name} settings={settings} />
+                </React.Fragment>
+              ))}
             </div>
           )}
           {panel === "filter" && (
@@ -1625,7 +1754,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                 only(f.has("stock"));
                 highlight(f.has("featured"));
                 close();
-                idx.current.scrollIntoView();
+                jumpToGrid();
               }}
             >
               <label>
@@ -1778,10 +1907,21 @@ function Detail({ guide, p, now, add, inBag, saved, favourite, working }) {
     <div className="detail">
       <div
         className={"gallery " + (zoom ? "zoom" : "")}
-        onTouchStart={(e) => (start.current = e.touches[0].clientX)}
+        onTouchStart={(e) => {
+          start.current = e.touches.length === 1 ? e.touches[0] : null;
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+        }}
         onTouchEnd={(e) => {
-          const d = e.changedTouches[0].clientX - start.current;
-          if (Math.abs(d) > 45) flip(d < 0 ? 1 : -1);
+          const origin = start.current;
+          start.current = null;
+          if (!origin || n < 2 || e.touches.length) return;
+          const end = e.changedTouches[0];
+          const dx = end.clientX - origin.clientX;
+          const dy = end.clientY - origin.clientY;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5)
+            flip(dx < 0 ? 1 : -1);
         }}
       >
         <img

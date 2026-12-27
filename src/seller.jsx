@@ -22,6 +22,7 @@ import {
   department,
   departments,
   eventPiece,
+  shopContact,
   retailComparison,
   liveEvent,
   categories,
@@ -1121,6 +1122,71 @@ function Settings({ value, run, busy }) {
           placeholder="+91 …"
         />
       </label>
+      <details className="footerSetup">
+        <summary>
+          Footer &amp; social links <Plus size={17} />
+        </summary>
+        <div className="stack">
+          <small>
+            These details appear in the public footer. The phone number is used
+            for calls and WhatsApp in the footer. Checkout uses the number
+            above.
+          </small>
+          <label>
+            Public contact email
+            <input
+              type="email"
+              name="contactEmail"
+              defaultValue={value.contactEmail || shopContact.contactEmail}
+              maxLength={254}
+              required
+            />
+          </label>
+          <label>
+            Public phone with country code
+            <input
+              type="tel"
+              name="contactPhone"
+              defaultValue={value.contactPhone || shopContact.contactPhone}
+              maxLength={24}
+              required
+            />
+          </label>
+          <label>
+            Facebook page URL (optional)
+            <input
+              name="facebook"
+              type="url"
+              defaultValue={value.facebook || ""}
+              placeholder="https://www.facebook.com/…"
+              maxLength={500}
+            />
+            <small>Leave blank to show only the icon.</small>
+          </label>
+          <small>
+            Leave the policy fields below blank to use the shop’s default
+            wording.
+          </small>
+          <label>
+            Terms of service
+            <textarea
+              name="terms"
+              rows={5}
+              maxLength={3000}
+              defaultValue={value.terms || ""}
+            />
+          </label>
+          <label>
+            Privacy policy
+            <textarea
+              name="privacy"
+              rows={5}
+              maxLength={3000}
+              defaultValue={value.privacy || ""}
+            />
+          </label>
+        </div>
+      </details>
       {!__DEMO__ && <UPISettings value={value} />}
       <label>
         Announcement

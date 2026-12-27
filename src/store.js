@@ -115,6 +115,53 @@ function string(s, max = 100, required = false) {
   );
   return t;
 }
+export const shopContact = {
+  contactEmail: "thriftannic@gmail.com",
+  contactPhone: "919319664492",
+};
+function footerSettings(values, previous) {
+  const field = (key, max) => string(values[key] ?? previous[key], max);
+  const contactEmail = field("contactEmail", 254) || shopContact.contactEmail;
+  const contactPhone =
+    field("contactPhone", 24).replace(/[ +()-]/g, "") ||
+    shopContact.contactPhone;
+  requireThat(
+    /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contactEmail),
+    "Check your public contact email.",
+  );
+  requireThat(
+    /^[1-9][0-9]{7,14}$/.test(contactPhone),
+    "Check the public number and country code.",
+  );
+  const facebook = field("facebook", 500);
+  if (facebook) {
+    let url;
+    try {
+      url = new URL(facebook);
+    } catch {
+      throw new Problem("Check your Facebook link.");
+    }
+    requireThat(
+      url.protocol === "https:" &&
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        ["facebook.com", "www.facebook.com", "m.facebook.com"].includes(
+          url.hostname,
+        ) &&
+        url.pathname !== "/",
+      "Use the full https://www.facebook.com/… page link.",
+    );
+  }
+  return {
+    contactEmail,
+    contactPhone,
+    facebook,
+    terms: field("terms", 3000),
+    privacy: field("privacy", 3000),
+  };
+}
+
 function setRetailPrices(db, ids, value) {
   if (value.showRetail === undefined) return;
   requireThat(
@@ -250,6 +297,7 @@ export function change(input, a, now = Date.now(), photo = validPhoto) {
         "Add the recipient name and primary UPI ID to enable checkout.",
       );
       db.settings = {
+        ...footerSettings(s, db.settings),
         upiEnabled: !!s.upiEnabled,
         upiName: name,
         upiPrimary: primary,
