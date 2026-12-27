@@ -13,6 +13,7 @@ import {
   Search,
   ShoppingBag,
   SlidersHorizontal,
+  Ruler,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -478,6 +479,217 @@ function ArchiveTitle({ entrance }) {
     </div>
   );
 }
+// Match the two-column layout. Only the current page mounts its product images.
+const phoneLayout = "(max-width: 780px)";
+const perPage = 8;
+function useMobileGrid() {
+  const [mobile, setMobile] = useState(() => matchMedia(phoneLayout).matches);
+  useEffect(() => {
+    const screen = matchMedia(phoneLayout);
+    const sync = () => setMobile(screen.matches);
+    sync();
+    screen.addEventListener("change", sync);
+    return () => screen.removeEventListener("change", sync);
+  }, []);
+  return mobile;
+}
+
+function PageLinks({ page, count, change }) {
+  const start = Math.max(1, Math.min(page - 1, count - 2));
+  return (
+    <nav className="pageLinks" aria-label="Product pages">
+      <button
+        aria-label="Previous page"
+        disabled={page === 1}
+        onClick={() => change(page - 1)}
+      >
+        <ChevronLeft size={19} />
+      </button>
+      {Array.from({ length: Math.min(3, count) }, (_, i) => start + i).map(
+        (n) => (
+          <button
+            key={n}
+            aria-label={`Page ${n}`}
+            aria-current={n === page ? "page" : undefined}
+            onClick={() => change(n)}
+          >
+            {n}
+          </button>
+        ),
+      )}
+      <button
+        aria-label="Next page"
+        disabled={page === count}
+        onClick={() => change(page + 1)}
+      >
+        <ChevronRight size={19} />
+      </button>
+    </nav>
+  );
+}
+
+const fitGuides = {
+  Tops: {
+    outline:
+      "M90 22 56 34 18 88 49 108 69 79V161H171V79L191 108 222 88 184 34 150 22Q120 49 90 22Z",
+    seams:
+      "M90 22Q120 68 150 22M56 34L69 79M184 34L171 79M69 154H171M24 80L54 100M216 80L186 100",
+    marks: [
+      [69, 88, 171, 88, 120, 88],
+      [150, 22, 150, 161, 150, 125],
+    ],
+    steps: [
+      [
+        "Chest",
+        "Measure from armpit to armpit. Double the width for the full chest.",
+      ],
+      [
+        "Length",
+        "Start at the shoulder beside the collar and measure straight down to the hem.",
+      ],
+    ],
+    example: "A jacket measuring 21″ across has a 42″ chest (about 107 cm).",
+  },
+  Bottoms: {
+    outline: "M74 17H166L182 165H134L120 78 106 165H58Z",
+    seams:
+      "M73 30H167M120 30V69Q132 69 132 55V30M95 30Q94 50 70 54M145 30Q146 50 170 54M59 157H107M133 157H181",
+    marks: [
+      [74, 23, 166, 23, 120, 23],
+      [120, 78, 134, 165, 127, 121],
+      [74, 17, 58, 165, 65, 100],
+    ],
+    steps: [
+      [
+        "Waist",
+        "Fasten the waistband. Measure straight across without stretching, then double it.",
+      ],
+      ["Inseam", "Measure the inside leg from the crotch seam to the hem."],
+      [
+        "Length",
+        "Follow the outside seam from the top of the waistband to the hem.",
+      ],
+    ],
+    example: "A 16″ flat waistband gives a 32″ waist (about 81 cm).",
+  },
+  Caps: {
+    outline: "M41 110Q43 29 120 29Q197 29 199 110L179 137Q120 173 61 137Z",
+    seams:
+      "M41 110Q120 92 199 110M120 29Q84 42 80 103M120 29Q156 42 160 103M50 121Q120 106 190 121M114 28Q120 21 126 28",
+    marks: [[41, 104, 199, 104, 120, 104]],
+    steps: [
+      [
+        "Head circumference",
+        "Wrap a soft tape around your head just above your ears and eyebrows. Keep it level and comfortably snug.",
+      ],
+    ],
+    example:
+      "Check that your measurement falls within the cap’s adjustable range. Ask us if the range is missing.",
+  },
+};
+function SizeGuide({ piece }) {
+  const name = piece?.name || "";
+  const [kind, choose] = useState(() =>
+    /\b(caps?|hats?|beanies?)\b/i.test(name)
+      ? "Caps"
+      : piece?.category === "Bottoms" ||
+          /\b(jeans|shorts|jorts|pants|trousers|cargos|skirts?)\b/i.test(name)
+        ? "Bottoms"
+        : "Tops",
+  );
+  const guide = fitGuides[kind];
+  return (
+    <div className="fitGuide">
+      {piece && (
+        <div className="fitListing">
+          <small>
+            {dropLabel(piece.id)} · Size {piece.size}
+          </small>
+          <h3>{piece.name}</h3>
+          <p>
+            {piece.measure ||
+              "Ask us for this piece’s measurements before ordering."}
+          </p>
+        </div>
+      )}
+      <p>
+        Vintage labels vary.{" "}
+        {kind === "Caps"
+          ? "Compare your head measurement with the fit range."
+          : "Lay a similar piece you love flat, smooth out the folds and compare its measurements with the listing."}
+      </p>
+      <div className="fitSwitch" role="group" aria-label="What to measure">
+        {Object.keys(fitGuides).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            onClick={() => choose(k)}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite">
+        <figure>
+          <svg
+            viewBox="0 0 240 185"
+            aria-hidden="true"
+            fill="none"
+            strokeLinejoin="round"
+          >
+            <path d={guide.outline} fill="var(--paper)" stroke="var(--ink)" />
+            <path d={guide.seams} stroke="var(--brass)" strokeDasharray="3 2" />
+            {guide.marks.map(([x1, y1, x2, y2, x, y], i) => (
+              <g key={i} fill="var(--wine)">
+                {kind === "Caps" ? (
+                  <ellipse
+                    cx="120"
+                    cy="104"
+                    rx="85"
+                    ry="11"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeDasharray="5 3"
+                  />
+                ) : (
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" />
+                )}
+                <circle cx={x1} cy={y1} r="3" />
+                <circle cx={x2} cy={y2} r="3" />
+                <circle cx={x} cy={y} r="10" />
+                <text
+                  x={x}
+                  y={y + 4}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="650"
+                  fill="white"
+                >
+                  {"ABC"[i]}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </figure>
+        <ol>
+          {guide.steps.map(([label, text], i) => (
+            <li key={label}>
+              <span>{"ABC"[i]}</span>
+              <div>
+                <b>{label}</b>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="fitNote">{guide.example}</p>
+      </div>
+      <small>1 inch (″) = 2.54 cm</small>
+    </div>
+  );
+}
+
 function Shop({ db, now, refresh, Logo, Sheet }) {
   const { settings } = db;
   const items = db.items.filter((p) => status(p, now) !== "draft");
@@ -626,7 +838,18 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
   };
   const product = items.find((p) => p.id === itemId);
   const idx = useRef();
+  const mobile = useMobileGrid();
+  const [requestedPage, setPage] = useState(1);
+  const [guideOpen, setGuideOpen] = useState(false);
+  function turnPage(n) {
+    setPage(n);
+    requestAnimationFrame(() => {
+      idx.current?.focus({ preventScroll: true });
+      idx.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  }
   function browse(c = "", star = false, audience = "", event = false) {
+    setPage(1);
     chooseDept(audience);
     setEventPage(event);
     if (event || location.hash === "#event")
@@ -661,6 +884,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
     function follow() {
       if (location.hash === "#event") openEvent();
       else if (!location.hash) {
+        setPage(1);
         setEventPage(false);
         chooseDept("");
         cat("");
@@ -719,6 +943,16 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           b.created - a.created
         : (price(a, now) - price(b, now)) * (sort === "asc" ? 1 : -1),
   );
+  const pageCount = mobile
+    ? Math.max(1, Math.ceil(filtered.length / perPage))
+    : 1;
+  const page = Math.min(requestedPage, pageCount);
+  const visibleItems = mobile
+    ? filtered.slice((page - 1) * perPage, page * perPage)
+    : filtered;
+  useEffect(() => {
+    if (requestedPage !== page) setPage(page);
+  }, [requestedPage, page]);
   function add(product) {
     if (!product || status(product, appTime()) !== "live") return;
     if (!bag.includes(product.id)) {
@@ -991,18 +1225,23 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
             </strong>
           </button>
         )}
-        <div className="catalogue" ref={idx}>
+        <div
+          className="catalogue"
+          ref={idx}
+          tabIndex={-1}
+          role="region"
+          aria-label={
+            pageCount > 1
+              ? `Products, page ${page} of ${pageCount}`
+              : "Products"
+          }
+        >
           {archive && (
             <div className="archiveIntro">
               <button onClick={() => browse()}>
                 <ArrowLeft size={17} /> Back to available pieces
               </button>
               <ArchiveTitle entrance={entrance} />
-            </div>
-          )}
-          {!archive && !onEvent && (
-            <div className="mobileRequest">
-              <RequestBanner open={requestPiece} />
             </div>
           )}
           {!archive && (
@@ -1028,6 +1267,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                 <button
                   className={!category && !feature ? "chosen" : ""}
                   onClick={() => {
+                    setPage(1);
                     cat("");
                     highlight(false);
                   }}
@@ -1044,6 +1284,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                   <button
                     className={feature ? "chosen" : ""}
                     onClick={() => {
+                      setPage(1);
                       cat("");
                       highlight(!feature);
                     }}
@@ -1067,6 +1308,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                       key={c}
                       className={category === c ? "chosen" : ""}
                       onClick={() => {
+                        setPage(1);
                         highlight(false);
                         cat(c);
                       }}
@@ -1076,6 +1318,13 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                   ))}
               </div>{" "}
               <div className="tools">
+                <button
+                  className="fitLink"
+                  onClick={() => setGuideOpen(true)}
+                  aria-haspopup="dialog"
+                >
+                  <Ruler size={17} aria-hidden="true" /> Size guide
+                </button>
                 <button onClick={() => show("filter")}>
                   <SlidersHorizontal size={18} /> Filter
                 </button>
@@ -1089,7 +1338,10 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                   <select
                     aria-label="Sort by"
                     value={sort}
-                    onChange={(e) => order(e.target.value)}
+                    onChange={(e) => {
+                      setPage(1);
+                      order(e.target.value);
+                    }}
                   >
                     <option value="new">Featured & newest</option>
                     <option value="asc">Price low to high</option>
@@ -1111,22 +1363,16 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               </button>
             </div>
           )}
-          <div className="products">
-            {filtered.map((p, i) => (
-              <React.Fragment key={p.id}>
-                {pieceCard(p, i)}
-                {i === 3 && !archive && !onEvent && (
-                  <div className="desktopRequest">
-                    <RequestBanner open={requestPiece} />
-                  </div>
-                )}
-              </React.Fragment>
-            ))}
-          </div>
-          {filtered.length < 4 && !archive && !onEvent && (
-            <div className="desktopRequest">
-              <RequestBanner open={requestPiece} />
-            </div>
+          {pageCount > 1 && (
+            <p className="pageStatus" role="status">
+              Page {page} of {pageCount} · {(page - 1) * perPage + 1}–
+              {Math.min(page * perPage, filtered.length)} of {filtered.length}{" "}
+              pieces
+            </p>
+          )}
+          <div className="products">{visibleItems.map(pieceCard)}</div>
+          {pageCount > 1 && (
+            <PageLinks page={page} count={pageCount} change={turnPage} />
           )}
           {!filtered.length && (
             <div className="empty">
@@ -1137,6 +1383,9 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
                 <button onClick={() => browse()}>See all pieces</button>
               )}
             </div>
+          )}
+          {!archive && !onEvent && page === pageCount && (
+            <RequestBanner open={requestPiece} />
           )}
         </div>
         {!archive && !onEvent && sold.length > 0 && (
@@ -1369,6 +1618,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
+                setPage(1);
                 chooseDept(f.get("dept"));
                 cat(f.get("category"));
                 setSize(f.get("size"));
@@ -1450,6 +1700,7 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           {panel === "detail" &&
             (product ? (
               <Detail
+                guide={() => setGuideOpen(true)}
                 p={product}
                 now={now}
                 add={() => add(product)}
@@ -1508,10 +1759,15 @@ function Shop({ db, now, refresh, Logo, Sheet }) {
           )}
         </Sheet>
       )}
+      {guideOpen && (
+        <Sheet title="Size guide" close={() => setGuideOpen(false)}>
+          <SizeGuide piece={panel === "detail" ? product : null} />
+        </Sheet>
+      )}
     </>
   );
 }
-function Detail({ p, now, add, inBag, saved, favourite, working }) {
+function Detail({ guide, p, now, add, inBag, saved, favourite, working }) {
   const [i, set] = useState(0),
     [zoom, big] = useState(false),
     start = useRef(null),
@@ -1597,18 +1853,24 @@ function Detail({ p, now, add, inBag, saved, favourite, working }) {
         {!!percent(p, now) && (
           <p className="wine">
             {percent(p, now)}% off
-            {retailComparison(p, now) && " our shop price of " + money(p.price)}{" "}
+            {retailComparison(p, now) &&
+              " our shop price of " + money(p.price)}{" "}
             {offerEnd(p, now) > 0 && "until " + ist(offerEnd(p, now))}
           </p>
         )}
-        <p className="rule">
-          <b>Size</b> {p.size}{" "}
-          {p.fit && (
-            <>
-              <b className="ml-6">Fit</b> {p.fit}
-            </>
-          )}
-        </p>
+        <div className="rule fitRow">
+          <p>
+            <b>Size</b> {p.size}{" "}
+            {p.fit && (
+              <>
+                <b className="ml-6">Fit</b> {p.fit}
+              </>
+            )}
+          </p>
+          <button className="fitLink" onClick={guide} aria-haspopup="dialog">
+            <Ruler size={17} aria-hidden="true" /> Size guide
+          </button>
+        </div>
         <p>
           <b>Condition</b> {p.condition}
         </p>
